@@ -1,0 +1,39 @@
+# Java / Maven
+target/
+*.class
+*.jar
+*.war
+hs_err_pid*
+replay_pid*
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# Bancos locais H2 / H2GIS
+*.mv.db
+*.trace.db
+*.lock.db
+
+# Segredos e material criptográfico
+*.env
+.env.*
+*.p12
+*.pfx
+*.jks
+*.key
+*.pem
+
+# Logs
+*.log
+*.log.*
+logs/
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini

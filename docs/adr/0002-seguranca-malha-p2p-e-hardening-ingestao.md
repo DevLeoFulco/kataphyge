@@ -1,7 +1,7 @@
 # ADR 0002: Isolamento de egress, hardening da ingestão pública e mTLS na malha P2P local
 
 - **Status:** Aceito
-- **Data:** 2026-12-18
+- **Data:** 2026-12-18 (revisão 2 em 2026-12-19: Decisões 4 a 6)
 - **Escopo:** `kataphyge-core`, `kataphyge-tsaphah-app`, `kataphyge-binah-app`, `kataphyge-gadar-app`
 - **Resolve:** pendências 1, 3 e 4 do [ADR 0001](0001-arquitetura-tres-desktops-e-malha-p2p.md)
 - **Relacionado:** [ADR 0001](0001-arquitetura-tres-desktops-e-malha-p2p.md)
@@ -42,7 +42,7 @@ Regras adicionais adotadas para fechar rotas equivalentes:
 
 - `java.nio.channels` de rede (`SocketChannel`, `ServerSocketChannel`, `DatagramChannel`, `AsynchronousSocketChannel`) e `javax.net.ssl.SSLSocket*`;
 - `ProcessBuilder` e `Runtime.exec` (evita chamar `curl` ou similar);
-- uso da API de reflexão e `Class.forName` nesses módulos (evita contornar as regras acima);
+- reflexão que viole encapsulamento ou alcance outros módulos Kataphyge (regra refinada na Decisão 6);
 - `maven-enforcer` com lista de dependências proibidas, para impedir bibliotecas de terceiros que tragam rede para dentro de *Tsaphah*/*Binah*.
 
 Regra complementar para o *Gadar*: o transporte da malha e o cliente de ingestão só podem ser acessados pelo que o core exporta.
@@ -126,7 +126,7 @@ Para cada requisição, após validar esquema e host contra a allowlist:
 
   Ambos são codificados como URNs em *Subject Alternative Name* (formato exato a fixar na implementação).
 - A **chave privada nunca é compartilhada entre os três módulos**, mesmo na mesma máquina. Cada app tem keystore próprio, em diretório de dados do app, fora do repositório (os padrões do `.gitignore` já bloqueiam `*.p12`, `*.pfx`, `*.jks`, `*.key`, `*.pem`), com permissões restritas ao usuário do SO.
-- **Proteção da chave:** keystore PKCS#12 protegido por segredo que não fica no código nem em arquivo de configuração. A origem do segredo (cofre de credenciais do SO ou senha do operador) é **decisão pendente de validação humana**, por ser escolha de stack com trade-off de UX.
+- **Proteção da chave:** keystore PKCS#12 protegido por segredo que não fica no código nem em arquivo de configuração. A origem do segredo está definida na **Decisão 5** (senha do operador no MVP, com evolução prevista para o cofre do SO).
 - A confiança não se baseia em CA nem em nome de host. O que identifica o peer é o **certificado fixado (pinned) no truststore local**; a verificação de nome de host é substituída pela verificação do certificado fixado e do papel esperado.
 - Renovar o certificado muda o fingerprint e **exige novo pareamento**.
 
@@ -178,7 +178,37 @@ O papel vem do certificado e **restringe quais tipos de evento o peer pode publi
 2. **Sem modo de desenvolvimento simplificado.** Desenvolvedores também fazem o pareamento. **Mitigação:** ferramenta de pareamento reutilizável e documentada, sem enfraquecer a regra.
 3. **DNS rebinding não é totalmente eliminado** com `java.net.http.HttpClient` (Decisão 2). Aceito, com as mitigações listadas.
 4. **Revogação local e manual**, sem CA central. Aceito para o MVP.
-5. **Tráfego do `WebView` fica fora das Camadas 1 e 2.** O MapLibre carrega tiles via rede a partir do navegador embutido, não de código Java analisável por ArchUnit. Esse tráfego também revela ao servidor de tiles a região visualizada. Esta é uma lacuna que **não é resolvida por este ADR**; ficam como encaminhamento: política de origem de tiles (local/offline ou fonte aprovada), *Content Security Policy* restritiva na página do mapa e firewall por executável. Requer decisão humana antes de implementar o módulo de mapa.
+5. **Tráfego do `WebView` fica fora das Camadas 1 e 2.** O MapLibre carrega tiles via rede a partir do navegador embutido, não de código Java analisável por ArchUnit. Esse tráfego também revela ao servidor de tiles a região visualizada. Esta lacuna é endereçada pela **Decisão 4** (CSP estrita em `127.0.0.1` e estratégia offline-first). A viabilidade técnica do WebGL no `WebView` ainda precisa ser validada pelo POC (ver riscos da Decisão 4).
 6. **ArchUnit não detecta código nativo.** A Camada 3 é a barreira para esse caso.
 7. **Camada 3 depende do operador** configurar o firewall.
-8. **Fonte do segredo do keystore** ainda a decidir (3.2).
+8. **Fonte do segredo do keystore:** decidida na Decisão 5. O custo no MVP é digitar a senha a cada boot.
+
+## Decisão 4: `WebView` e MapLibre com CSP estrita e estratégia offline-first
+
+- O mapa é exibido em um `WebView` do JavaFX que **só carrega conteúdo servido por um servidor HTTP embarcado em `127.0.0.1`** (`InetAddress.getLoopbackAddress()`), porta efêmera. É **proibido** fazer bind em `0.0.0.0` ou em qualquer interface de LAN.
+- O servidor serve **somente arquivos estáticos** do pacote de recursos do mapa, apenas por `GET`, sem listagem de diretório e sem aceitar caminhos fora desse pacote. Dados de negócio **não** trafegam por esse servidor; vão pela ponte Java ↔ JS do `WebEngine`.
+- Toda resposta HTML leva cabeçalho **`Content-Security-Policy` restritivo**. A política parte de `default-src 'none'` e libera apenas a própria origem (`'self'`) para scripts, estilos, imagens e conexões, mais os esquemas locais `data:` e `blob:` que o MapLibre exige para imagens e *workers*. **É proibido** liberar `*` ou `https://*` em `connect-src`, `script-src` ou `img-src`. O conjunto exato de diretivas é validado no POC.
+- **Zero requisições externas pelo `WebView`.** O POC usa estilo vetorial local e camada GeoJSON embutida. No MVP, a base cartográfica será **local (PMTiles/MBTiles)**, de modo que a região visualizada nunca seja revelada a um servidor de tiles. Fontes remotas de tiles ficam fora do MVP.
+- Navegação do `WebView` para fora da origem local é bloqueada.
+- **Somente `kataphyge-ui-common` declara `requires jdk.httpserver`.** *Tsaphah* e *Binah* não.
+
+**Risco em aberto: WebGL no `WebView` do JavaFX.** O MapLibre GL JS exige WebGL. O navegador embutido do JavaFX tem histórico de suporte limitado ou ausente a WebGL, e isso não está confirmado para o JavaFX 21 no Windows. O POC executa um **autodiagnóstico de WebGL/WebGL2** exatamente para decidir isso com evidência. Se falhar, uma decisão humana será necessária antes de continuar (por exemplo, renderização por canvas/raster com outra biblioteca, ou outro motor de navegador embutido). Este ADR não presume o resultado.
+
+## Decisão 5: segredo do keystore (modelo híbrido)
+
+- **MVP:** a chave que protege o keystore PKCS#12 é **derivada de uma senha digitada pelo operador no boot**, em Java puro com Bouncy Castle, **sem dependências nativas (JNA/JNI)** nesta etapa. A derivação usa função de custo de memória/CPU (parâmetros definidos na implementação e conferidos contra recomendações vigentes).
+- A obtenção do segredo é **encapsulada por uma interface** do `kataphyge-core`, para permitir evolução futura ao cofre do SO (Windows Credential Manager/DPAPI) sem alterar o restante do código.
+- No **Gadar**, a **senha do operador permanece obrigatória**, mesmo depois que *Tsaphah* e *Binah* puderem usar o cofre do SO.
+- A senha é tratada como `char[]`, apagada da memória após o uso, e **nunca** é registrada em log, persistida ou enviada pela rede.
+
+## Decisão 6: refino das regras ArchUnit e do `maven-enforcer`
+
+Mantêm-se os bloqueios de: canais NIO de rede (`SocketChannel` e equivalentes), `ProcessBuilder`/`Runtime.exec`, `java.net.http`, sockets, abertura de URL e pacotes do *Gadar*; e a lista de dependências proibidas no `maven-enforcer`.
+
+A regra de reflexão deixa de ser um bloqueio total:
+
+- **Permitida:** reflexão legítima do JavaFX e do JUnit dentro do próprio módulo.
+- **Proibida:** `setAccessible`/`trySetAccessible`; `Module.addOpens`, `addExports` e `addReads`; `MethodHandles.privateLookupIn`; e carregamento de classes por nome (`Class.forName`, `ClassLoader.loadClass`), que é a forma de alcançar classes de outros módulos Kataphyge sem referência estática. Isso vale em especial para `core` e `gadar`.
+- *Tsaphah* e *Binah* só podem depender do pacote de API exportado do `core`, não de seus pacotes internos.
+- O código do POC em `kataphyge-ui-common` deve passar nas regras aplicáveis sem falsos positivos.
+- Para evitar regras que nunca falham, o build inclui **testes negativos**: uma classe de teste que viola a regra de propósito deve ser detectada.

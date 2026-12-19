@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.kataphyge</groupId>
+        <artifactId>kataphyge-parent</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>kataphyge-binah-app</artifactId>
+    <name>Kataphyge Binah (O Discernimento)</name>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.kataphyge</groupId>
+            <artifactId>kataphyge-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.kataphyge</groupId>
+            <artifactId>kataphyge-ui-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>sem-rede-externa-e-sem-acoplamento</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <bannedDependencies>
+                                    <excludes>
+                                        <exclude>org.kataphyge:kataphyge-tsaphah-app</exclude>
+                                        <exclude>org.kataphyge:kataphyge-gadar-app</exclude>
+                                        <exclude>com.squareup.okhttp3</exclude>
+                                        <exclude>com.squareup.retrofit2</exclude>
+                                        <exclude>org.apache.httpcomponents</exclude>
+                                        <exclude>org.apache.httpcomponents.client5</exclude>
+                                        <exclude>org.apache.httpcomponents.core5</exclude>
+                                        <exclude>io.netty</exclude>
+                                        <exclude>io.vertx</exclude>
+                                        <exclude>org.eclipse.jetty</exclude>
+                                        <exclude>org.asynchttpclient</exclude>
+                                        <exclude>org.java-websocket</exclude>
+                                    </excludes>
+                                    <message>Binah não pode usar clientes de rede de terceiros nem depender de Tsaphah/Gadar (ADR 0002).</message>
+                                </bannedDependencies>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

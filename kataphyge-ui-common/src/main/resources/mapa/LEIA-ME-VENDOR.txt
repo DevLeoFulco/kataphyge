@@ -1,0 +1,11 @@
+Arquivos de terceiros (nao editar): OpenLayers 10.11.0, licenca BSD-2-Clause (ver LICENSE-openlayers.md).
+Origem: pacote npm oficial "ol@10.11.0" (integridade npm: sha512-OJ+lrx7kx/1O7Xx18Ff9QkVnwZIEL0OuhJQSy2sYgzzDvyZ2qHvuZEGAajbSstUyBwaS1OtQ4RWnY84tRMDdqg==).
+Mapeamento dos arquivos do pacote para este diretorio:
+  dist/ol.js  -> ol.js   (build unico, expoe o global "ol")
+  ol.css      -> ol.css
+SHA-256 dos arquivos neste diretorio:
+a4e607e98b56846d543e2131161720845c7a80170d5f00aa2bc8b6c4e0f9194a  ol.js
+abc8afd72cc10bd29cc143f443bae4a6804bd3cb3fb262e6b6a6bc6c924ea34f  ol.css
+Renderiza em Canvas 2D, sem WebGL (o WebView do JavaFX 21 nao tem WebGL: ver ADR 0002, Decisao 4).
+O ol.js usa sintaxe ES2022; se o motor do WebView nao a interpretar, o POC mostra o erro de script.
+Nao ha tiles nem fontes remotas: o POC usa apenas dados locais fabricados.

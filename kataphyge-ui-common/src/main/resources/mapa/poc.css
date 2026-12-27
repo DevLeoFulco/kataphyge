@@ -1,0 +1,63 @@
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #0b1118;
+    color: #dce5ee; font: 13px/1.4 "Segoe UI", sans-serif; }
+#mapa { position: absolute; inset: 0; background: #101923; }
+.ol-viewport { background: #101923; }
+.ol-control { padding: 4px; border-radius: 8px; background: rgba(10, 17, 25, 0.78); }
+.ol-control:hover { background: rgba(10, 17, 25, 0.92); }
+.ol-control button { display: block; margin: 2px; width: 30px; height: 30px; border-radius: 5px;
+    background: #1a2735; color: #dce5ee; font-size: 17px; font-weight: 500; }
+.ol-control button:hover, .ol-control button:focus { background: #2a4056; color: #fff; }
+.ol-zoom { top: 14px; right: 14px; left: auto; }
+.ol-attribution { right: 14px; bottom: 12px; max-width: 55%; color: #afbdca;
+    background: rgba(10, 17, 25, 0.72); font-size: 10px; }
+.ol-attribution button { display: inline-block; }
+.ol-scale-line { left: 14px; bottom: 14px; border-radius: 4px; background: rgba(10, 17, 25, 0.72); }
+.ol-scale-line-inner { border-color: #aab9c8; color: #e4ebf2; font: 10px/1.1 "Segoe UI", sans-serif; }
+.diagnostic-drawer { position: absolute; z-index: 4; left: 14px; right: 14px; bottom: 14px;
+    max-height: 42%; overflow: auto; padding: 12px; border: 1px solid #293746; border-radius: 9px;
+    background: rgba(12, 19, 28, 0.97); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); }
+.diagnostic-drawer[hidden] { display: none; }
+.diagnostic-header { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 9px; }
+.diagnostic-header span { color: #91a1b2; }
+.diagnostic-grid { display: grid; grid-template-columns: repeat(2, minmax(180px, 1fr)); gap: 8px; }
+.diagnostic-card { min-width: 0; padding: 9px; border: 1px solid #1f2937; border-radius: 6px;
+    background: #121b26; }
+.diagnostic-card strong { color: #dfe7ef; }
+#diagnostico { margin: 6px 0 0; white-space: pre-wrap; color: #aebdcc; font: 11px/1.4 Consolas, monospace; }
+#canvas-teste { display: block; width: 180px; height: 40px; margin-top: 6px; background: #e6edf3; }
+#resultados-canvas, #erros-js { max-height: 88px; overflow: auto; margin: 5px 0 0; padding-left: 19px;
+    color: #b9c6d3; font: 10px/1.4 Consolas, monospace; }
+#erros-js { max-height: 100px; color: #ffcc80; overflow-wrap: anywhere; }
+.log-card { margin-top: 8px; }
+.ok { color: #8bd7ad; }
+.erro { color: #ff8a80; }
+.marcador-overlay { width: 18px; height: 18px; border: 2px solid #f8fafc; border-radius: 50%;
+    box-shadow: 0 0 0 1px #101923, 0 0 9px rgba(255, 255, 255, 0.35); }
+.marcador-overlay.nivel-baixa { background: #22c55e; }
+.marcador-overlay.nivel-media { background: #eab308; }
+.marcador-overlay.nivel-alta { background: #ef4444; }
+.marcador-overlay.nivel-confirmado { background: #111827; border-color: #f8fafc; }
+.marcador-overlay.simbolo-triangulo { clip-path: polygon(50% 0, 0 100%, 100% 100%); border-radius: 0; }
+.marcador-overlay.simbolo-losango { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); border-radius: 0; }
+.marcador-overlay.simbolo-octogono { clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); border-radius: 0; }
+.marcador-overlay.simbolo-chama { clip-path: polygon(50% 0, 82% 36%, 90% 63%, 74% 92%, 50% 100%, 25% 91%, 10% 64%, 24% 39%); border-radius: 0; }
+.marcador-overlay.simbolo-hexagono { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); border-radius: 0; }
+.marcador-overlay.simbolo-quadrado-x::after { content: "×"; display: block; color: #f8fafc;
+    font: bold 14px/14px sans-serif; text-align: center; }
+.marcador-overlay.simbolo-alvo { background: radial-gradient(circle, transparent 24%, currentColor 27%, currentColor 39%, transparent 42%); }
+.marcador-overlay.simbolo-quadrado { border-radius: 2px; }
+.marcador-overlay.simbolo-triangulo-invertido { clip-path: polygon(0 0, 100% 0, 50% 100%); border-radius: 0; }
+.marcador-overlay.simbolo-pentagono { clip-path: polygon(50% 0, 100% 38%, 82% 100%, 18% 100%, 0 38%); border-radius: 0; }
+.marcador-overlay.simbolo-trifolio { clip-path: polygon(50% 0, 86% 22%, 100% 58%, 76% 100%, 24% 100%, 0 58%, 14% 22%); border-radius: 0; }
+.marcador-overlay.selecionado { width: 20px; height: 20px; border-width: 3px;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.28), 0 0 14px rgba(255, 255, 255, 0.65); }
+.tooltip-tatico { min-width: 215px; max-width: 285px; padding: 9px 11px; border: 1px solid #3a5265;
+    border-radius: 7px; background: rgba(11, 17, 24, 0.96); color: #e5edf5;
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.45); pointer-events: none; }
+.tooltip-tatico[hidden] { display: none; }
+.tooltip-linha { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+.tooltip-titulo { color: #91a5b7; }
+.tooltip-valor { max-width: 170px; overflow-wrap: anywhere; text-align: right; font-weight: 600; }
+@media (max-width: 850px) {
+    .diagnostic-grid { grid-template-columns: 1fr; }
+}

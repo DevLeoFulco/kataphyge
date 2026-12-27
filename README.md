@@ -2,7 +2,7 @@
 
 **Kataphyge** (do grego *kataphygē*, "refúgio, abrigo seguro") é um **produto/ecossistema** de inteligência situacional, análise de riscos urbanos e resposta preventiva em tempo real. Não é um aplicativo único monolítico: é formado por **3 aplicações desktop independentes e autônomas**, apoiadas por 2 módulos compartilhados.
 
-> **Status:** estrutura inicial de repositório. Ainda não há código, build ou aplicação executável. Tudo o que este documento descreve é arquitetura planejada.
+> **Status:** estrutura Maven multi-módulo em evolução. O POC cartográfico foi validado no Windows com JavaFX 21; funcionalidades de produto continuam planejadas.
 
 ## Arquitetura
 
@@ -45,9 +45,22 @@
 | Modularidade | JPMS (`module-info.java`) |
 | Build | Maven multi-módulo |
 | Interface | JavaFX (MVVM) + AtlantaFX / ControlsFX |
-| Mapa e geometria | MapLibre GL JS (WebView) + JTS |
+| Mapa e geometria | OpenLayers 10.11.0 (WebView, Canvas 2D) + JTS |
 | Persistência local | H2 + H2GIS |
 | Criptografia e auditoria | Bouncy Castle |
+
+## POC cartográfico offline
+
+O JavaFX 21 WebView foi validado no Windows e não disponibiliza WebGL. O motor cartográfico do MVP passa a ser **OpenLayers 10.11.0 em Canvas 2D**, sem tráfego de tiles externos. O POC oferece camadas vetoriais locais para São Paulo e Recife e permite carregar tiles XYZ (`{z}/{x}/{y}.png` ou `.webp`) de um diretório ou arquivo ZIP local. O servidor de tiles escuta somente em `127.0.0.1` e valida cada caminho; a CSP não libera origens externas.
+
+Para abrir o POC isoladamente a partir da raiz do repositório, instale primeiro o módulo compartilhado `kataphyge-core` no repositório Maven local e então execute a UI:
+
+```powershell
+mvn -pl kataphyge-core install
+mvn -pl kataphyge-ui-common javafx:run
+```
+
+O comando `-pl kataphyge-ui-common` sozinho não compila dependências irmãs do reactor; sem a instalação prévia, Maven pode resolver uma versão antiga de `kataphyge-core` do repositório local, que não contém a API atual.
 
 ## Conformidade LGPD
 

@@ -8,4 +8,11 @@ a4e607e98b56846d543e2131161720845c7a80170d5f00aa2bc8b6c4e0f9194a  ol.js
 abc8afd72cc10bd29cc143f443bae4a6804bd3cb3fb262e6b6a6bc6c924ea34f  ol.css
 Renderiza em Canvas 2D, sem WebGL (o WebView do JavaFX 21 nao tem WebGL: ver ADR 0002, Decisao 4).
 O ol.js usa sintaxe ES2022; se o motor do WebView nao a interpretar, o POC mostra o erro de script.
-Nao ha tiles nem fontes remotas: o POC usa apenas dados locais fabricados.
+Mapa-mundi:
+  mundo.geojson — Natural Earth 1:110m Cultural Vectors, Admin 0 - Countries
+  Origem: https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-countries/
+  Licenca: dominio publico (Natural Earth).
+  Formato: GeoJSON FeatureCollection, EPSG:4326, 177 paises/territorios.
+  SHA-256: 6866c877d39cba9c357620878839b336d569f8c662d3cfab4cb1dbe2d39c977f
+
+Nao ha tiles nem fontes remotas: o mapa-mundi e as demais camadas vetoriais sao locais.

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Kataphyge — Console Cartográfico</title>
+    <link rel="stylesheet" href="ol.css">
+    <link rel="stylesheet" href="poc.css">
+</head>
+<body>
+<main id="mapa" aria-label="Mapa tático offline"></main>
+<aside id="painel-diagnostico" class="diagnostic-drawer" hidden>
+    <header class="diagnostic-header">
+        <strong>Diagnóstico do WebView</strong>
+        <span id="estado">Carregando mapa local...</span>
+    </header>
+    <div class="diagnostic-grid">
+        <section class="diagnostic-card">
+            <strong>Renderizador</strong>
+            <pre id="diagnostico">WebGL: aguardando</pre>
+        </section>
+        <section class="diagnostic-card">
+            <strong>Canvas 2D isolado</strong>
+            <canvas id="canvas-teste" width="180" height="40"></canvas>
+            <ul id="resultados-canvas" aria-live="polite"></ul>
+        </section>
+    </div>
+    <section class="diagnostic-card log-card">
+        <strong>Logs e erros JavaScript</strong>
+        <ol id="erros-js" aria-live="polite"></ol>
+    </section>
+</aside>
+<script src="diagnostico.js"></script>
+<script src="ol.js"></script>
+<script src="poc.js"></script>
+</body>
+</html>

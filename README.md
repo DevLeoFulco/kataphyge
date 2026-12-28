@@ -2,7 +2,7 @@
 
 **Kataphyge** (do grego *kataphygē*, "refúgio, abrigo seguro") é um **produto/ecossistema** de inteligência situacional, análise de riscos urbanos e resposta preventiva em tempo real. Não é um aplicativo único monolítico: é formado por **3 aplicações desktop independentes e autônomas**, apoiadas por 2 módulos compartilhados.
 
-> **Status:** estrutura Maven multi-módulo em evolução. O POC cartográfico foi validado no Windows com JavaFX 21; funcionalidades de produto continuam planejadas.
+> **Status:** estrutura Maven multi-módulo em evolução, com POC cartográfico validado no Windows com JavaFX 21 e decisões arquiteturais documentadas nos ADR 0001 a 0003. Funcionalidades de produto continuam planejadas; ainda não há aplicação desktop completa nem build de distribuição.
 
 ## Arquitetura
 
@@ -34,7 +34,7 @@
 ## Autonomia e integração
 
 - Cada desktop pode ser aberto individualmente, no mesmo computador ou em dispositivos distintos, operado por especialistas diferentes.
-- Cada desktop possui seu **próprio banco local embutido** (H2 + H2GIS) e funciona normalmente com os outros dois fechados.
+- Cada desktop possui seu **próprio banco local embutido** (H2 `GEOMETRY` + `SPATIAL INDEX`, com JTS) e funciona normalmente com os outros dois fechados.
 - Quando abertos simultaneamente, comunicam-se em **malha P2P/local via HTTPS/WSS com mTLS obrigatório**, inclusive em `localhost`, sem modo sem autenticação (tráfego interno Kataphyge; ver ADR 0002), compartilhando eventos e snapshots para dar a cada especialista visão situacional do todo, sem acoplamento.
 
 ## Stack planejada
@@ -46,10 +46,12 @@
 | Build | Maven multi-módulo |
 | Interface | JavaFX (MVVM) + AtlantaFX / ControlsFX |
 | Mapa e geometria | OpenLayers 10.11.0 (WebView, Canvas 2D) + JTS |
-| Persistência local | H2 + H2GIS |
+| Persistência local | H2 `GEOMETRY` + `SPATIAL INDEX` e JTS 1.20.0 |
 | Criptografia e auditoria | Bouncy Castle |
 
 ## POC cartográfico offline
+
+A persistência espacial do MVP usa o suporte nativo do H2 2.3.232 (`GEOMETRY` e índice espacial R-Tree via `SPATIAL INDEX`) com JTS 1.20.0; H2GIS não é usado.
 
 O JavaFX 21 WebView foi validado no Windows e não disponibiliza WebGL. O motor cartográfico do MVP passa a ser **OpenLayers 10.11.0 em Canvas 2D**, sem tráfego de tiles externos. O POC oferece camadas vetoriais locais para São Paulo e Recife e permite carregar tiles XYZ (`{z}/{x}/{y}.png` ou `.webp`) de um diretório ou arquivo ZIP local. O servidor de tiles escuta somente em `127.0.0.1` e valida cada caminho; a CSP não libera origens externas.
 
@@ -95,3 +97,4 @@ kataphyge/
 
 - [ADR 0001: Três desktops independentes e malha P2P local](docs/adr/0001-arquitetura-tres-desktops-e-malha-p2p.md)
 - [ADR 0002: Isolamento de egress, hardening da ingestão pública e mTLS na malha P2P local](docs/adr/0002-seguranca-malha-p2p-e-hardening-ingestao.md)
+- [ADR 0003: Eventos da malha, critérios LGPD e auditoria do Gadar](docs/adr/0003-eventos-malha-criterios-lgpd-e-auditoria.md)

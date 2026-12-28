@@ -1,5 +1,7 @@
 package org.kataphyge.ui.poc;
 
+import org.kataphyge.core.api.NivelPrevisibilidade;
+import org.kataphyge.core.api.TipoRisco;
 
 /**
  * Objeto exposto ao JavaScript como {@code window.javaBridge}.

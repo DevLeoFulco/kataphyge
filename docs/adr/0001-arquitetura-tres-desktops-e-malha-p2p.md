@@ -1,7 +1,7 @@
 # ADR 0001: Arquitetura de três desktops independentes e malha P2P local
 
 - **Status:** Aceito
-- **Data:** 2026-12-17 (atualizado em 2026-12-18 com referências ao ADR 0002)
+- **Data:** 2026-12-17 (atualizado em 2026-12-26 com referências aos ADR 0002 e 0003)
 - **Escopo:** ecossistema Kataphyge (Tsaphah, Binah, Gadar, core, ui-common)
 
 ## Contexto
@@ -12,7 +12,7 @@ O Kataphyge reúne três responsabilidades distintas: monitorar fluxos urbanos (
 
 ### (a) Três aplicativos desktop separados
 
-Cada responsabilidade será uma aplicação desktop própria, com banco local próprio (H2 + H2GIS), porque:
+Cada responsabilidade será uma aplicação desktop própria, com banco local próprio (H2 `GEOMETRY`/`SPATIAL INDEX` + JTS 1.20.0), porque:
 
 - **Operação por especialistas distintos:** cada aplicação pode ser usada por uma pessoa ou equipe diferente, em janelas ou dispositivos separados.
 - **Tolerância a falhas:** a queda ou o fechamento de uma aplicação não interrompe as outras duas.
@@ -47,11 +47,11 @@ Cada responsabilidade será uma aplicação desktop própria, com banco local pr
 
 ## Riscos e pontos em aberto
 
-As pendências 1, 3 e 4 foram **resolvidas** pelo [ADR 0002](0002-seguranca-malha-p2p-e-hardening-ingestao.md). As pendências 2, 5 e 6 **seguem em aberto** para ADRs futuros.
+Todas as pendências do ADR 0001 foram resolvidas. As pendências 1, 3 e 4 foram resolvidas pelo [ADR 0002](0002-seguranca-malha-p2p-e-hardening-ingestao.md); as pendências 2, 5 e 6 foram resolvidas pelo [ADR 0003](0003-eventos-malha-criterios-lgpd-e-auditoria.md).
 
 1. ~~Descoberta de pares, autenticação mútua e gestão de chaves na malha.~~ **Resolvida pelo ADR 0002, Decisão 3** (mTLS desde o dia 1, identidade por instância e pareamento com confirmação humana).
-2. Formato e versionamento de eventos e snapshots, incluindo deduplicação, ordenação e reconciliação após desconexão. **Em aberto.**
+2. ~~Formato e versionamento de eventos e snapshots, incluindo deduplicação, ordenação e reconciliação após desconexão.~~ **Resolvida pelo ADR 0003, Decisão 1** (JSON canônico versionado, deduplicação, cursores e reconciliação delta/snapshot).
 3. ~~Proteção contra evasão da allowlist (redirects, DNS rebinding) e exfiltração por query string.~~ **Resolvida pelo ADR 0002, Decisão 2**, com o risco residual de *DNS pinning* documentado lá.
 4. ~~Imposição técnica da exclusividade de egress.~~ **Resolvida pelo ADR 0002, Decisão 1.** O Java Security Manager está depreciado para remoção desde o Java 17 (JEP 411) e **não é usado** pelo projeto; a imposição se dá por JPMS, testes ArchUnit no build e isolamento por processo/SO.
-5. Critérios verificáveis de sanitização LGPD e de anonimização, incluindo risco de reidentificação ao cruzar fontes. **Parcialmente endereçada:** o ADR 0002 torna o filtro obrigatório, mas os critérios e limiares seguem em aberto.
-6. Mecanismo de imutabilidade da auditoria. Assinatura isolada não impede remoção de registros; avaliar encadeamento por hash e ancoragem externa. **Em aberto.**
+5. ~~Critérios verificáveis de sanitização LGPD e de anonimização, incluindo risco de reidentificação ao cruzar fontes.~~ **Resolvida pelo ADR 0003, Decisão 2** (zero PII estrutural; 100 m, 1 minuto e k >= 5 no *Tsaphah*).
+6. ~~Mecanismo de imutabilidade da auditoria.~~ **Resolvida pelo ADR 0003, Decisão 3** (cadeia SHA-256, assinatura ECDSA P-256 e verificador, com checkpoint externo opcional).

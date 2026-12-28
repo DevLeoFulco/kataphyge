@@ -1,7 +1,7 @@
 # ADR 0002: Isolamento de egress, hardening da ingestão pública e mTLS na malha P2P local
 
 - **Status:** Aceito
-- **Data:** 2026-12-18 (revisão 2 em 2026-12-19: Decisões 4 a 6)
+- **Data:** 2026-12-18 (revisão 2 em 2026-12-19: Decisões 4 a 6; referências atualizadas em 2026-12-26 pelo ADR 0003)
 - **Escopo:** `kataphyge-core`, `kataphyge-tsaphah-app`, `kataphyge-binah-app`, `kataphyge-gadar-app`
 - **Resolve:** pendências 1, 3 e 4 do [ADR 0001](0001-arquitetura-tres-desktops-e-malha-p2p.md)
 - **Relacionado:** [ADR 0001](0001-arquitetura-tres-desktops-e-malha-p2p.md)
@@ -164,9 +164,9 @@ O papel vem do certificado e **restringe quais tipos de evento o peer pode publi
 | 1. Descoberta de pares, autenticação mútua e chaves | Resolvida | Decisão 3 |
 | 3. Evasão da allowlist, redirects, DNS rebinding, exfiltração por query string | Resolvida, com risco residual de DNS pinning documentado | Decisão 2 |
 | 4. Imposição técnica da exclusividade de egress sem `SecurityManager` | Resolvida | Decisão 1 |
-| 2. Formato e versionamento de eventos, deduplicação, ordenação | **Segue em aberto** | Novo ADR |
-| 5. Critérios verificáveis de sanitização LGPD e anonimização | **Parcial**: o filtro é obrigatório (2.4), mas os critérios e limiares seguem em aberto | Novo ADR, com validação humana |
-| 6. Imutabilidade da auditoria | **Segue em aberto** | Novo ADR |
+| 2. Formato e versionamento de eventos, deduplicação, ordenação | Resolvida | [ADR 0003](0003-eventos-malha-criterios-lgpd-e-auditoria.md), Decisão 1 |
+| 5. Critérios verificáveis de sanitização LGPD e anonimização | Resolvida | [ADR 0003](0003-eventos-malha-criterios-lgpd-e-auditoria.md), Decisão 2 |
+| 6. Imutabilidade da auditoria | Resolvida | [ADR 0003](0003-eventos-malha-criterios-lgpd-e-auditoria.md), Decisão 3 |
 
 ## Consequências
 
@@ -198,6 +198,7 @@ O papel vem do certificado e **restringe quais tipos de evento o peer pode publi
 ## Decisão 5: segredo do keystore (modelo híbrido)
 
 - **MVP:** a chave que protege o keystore PKCS#12 é **derivada de uma senha digitada pelo operador no boot**, em Java puro com Bouncy Castle, **sem dependências nativas (JNA/JNI)** nesta etapa. A derivação usa função de custo de memória/CPU (parâmetros definidos na implementação e conferidos contra recomendações vigentes).
+- **Parâmetros do MVP:** senha mínima de 12 caracteres, PBKDF2-HMAC-SHA-256 com 600.000 iterações e salt aleatório de 16 bytes, persistido em sidecar protegido ao lado do `.p12`. A saída derivada e os buffers temporários são apagados após carregar/gravar o keystore.
 - A obtenção do segredo é **encapsulada por uma interface** do `kataphyge-core`, para permitir evolução futura ao cofre do SO (Windows Credential Manager/DPAPI) sem alterar o restante do código.
 - No **Gadar**, a **senha do operador permanece obrigatória**, mesmo depois que *Tsaphah* e *Binah* puderem usar o cofre do SO.
 - A senha é tratada como `char[]`, apagada da memória após o uso, e **nunca** é registrada em log, persistida ou enviada pela rede.

@@ -42,6 +42,8 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 import netscape.javascript.JSObject;
 import org.kataphyge.core.api.ProvedorDeTilesPublicos;
+import org.kataphyge.core.api.NivelPrevisibilidade;
+import org.kataphyge.core.api.TipoRisco;
 import org.kataphyge.ui.mapa.ProvedorDeTiles;
 import org.kataphyge.ui.mapa.ServidorLocalDoMapa;
 

@@ -1,0 +1,168 @@
+.root {
+    -fx-font-family: "Inter", "Segoe UI", sans-serif;
+    -fx-font-size: 12px;
+    -fx-background-color: #0b1118;
+    -fx-text-fill: #d8e0e9;
+}
+
+.top-bar {
+    -fx-background-color: #111923;
+    -fx-border-color: transparent transparent #1f2937 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.brand-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #f2f5f8;
+}
+
+.muted {
+    -fx-text-fill: #8997a8;
+}
+
+.status-badge {
+    -fx-border-radius: 12px;
+    -fx-background-radius: 12px;
+    -fx-padding: 5 9;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+}
+
+.status-badge.offline {
+    -fx-background-color: #102b25;
+    -fx-border-color: #215543;
+    -fx-text-fill: #82d7ad;
+}
+
+.status-badge.online {
+    -fx-background-color: #302817;
+    -fx-border-color: #79622c;
+    -fx-text-fill: #f0cf77;
+}
+
+.coordinate-readout {
+    -fx-text-fill: #d4dde7;
+    -fx-font-size: 11px;
+}
+
+.tabular {
+    -fx-font-family: "Consolas", "Cascadia Mono", monospace;
+}
+
+.sidebar {
+    -fx-background-color: #0e151e;
+    -fx-border-color: transparent transparent transparent #1f2937;
+    -fx-border-width: 0 0 0 1;
+}
+
+.sidebar-scroll, .sidebar-scroll > .viewport {
+    -fx-background-color: #0e151e;
+}
+
+.sidebar-scroll {
+    -fx-border-color: transparent transparent transparent #1f2937;
+    -fx-border-width: 0 0 0 1;
+}
+
+.cockpit-card {
+    -fx-background-color: #131c27;
+    -fx-background-radius: 8px;
+    -fx-border-color: #1f2937;
+    -fx-border-radius: 8px;
+    -fx-padding: 13;
+}
+
+.card-title {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #dfe7ef;
+}
+
+.legend-chip {
+    -fx-background-radius: 5px;
+    -fx-padding: 3 6;
+    -fx-font-size: 9px;
+    -fx-font-weight: bold;
+}
+
+.legend-baixa {
+    -fx-background-color: #22c55e;
+    -fx-text-fill: #07120a;
+}
+
+.legend-media {
+    -fx-background-color: #eab308;
+    -fx-text-fill: #211a04;
+}
+
+.legend-alta {
+    -fx-background-color: #ef4444;
+    -fx-text-fill: #fff;
+}
+
+.legend-confirmado {
+    -fx-background-color: #111827;
+    -fx-border-color: #64748b;
+    -fx-border-radius: 5px;
+    -fx-text-fill: #f8fafc;
+}
+
+.region-buttons .button {
+    -fx-pref-width: 120px;
+}
+
+.button-primary {
+    -fx-background-color: #2563eb;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+}
+
+.button-primary:hover {
+    -fx-background-color: #3474f2;
+}
+
+.button-secondary {
+    -fx-background-color: #202c3a;
+    -fx-border-color: #344356;
+    -fx-border-radius: 5px;
+    -fx-background-radius: 5px;
+}
+
+.status-bar {
+    -fx-background-color: #111923;
+    -fx-border-color: #1f2937 transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-font-size: 10px;
+}
+
+.text-field, .combo-box-base {
+    -fx-background-color: #0c131b;
+    -fx-border-color: #293646;
+    -fx-border-radius: 5px;
+    -fx-background-radius: 5px;
+}
+
+.input-invalid {
+    -fx-border-color: #ef6a62;
+}
+
+.history-window {
+    -fx-background-color: #0e151e;
+    -fx-padding: 16;
+}
+
+.history-text {
+    -fx-control-inner-background: #0b1118;
+    -fx-text-fill: #d8e0e9;
+    -fx-font-family: "Consolas", "Cascadia Mono", monospace;
+}
+
+.check-box {
+    -fx-text-fill: #c7d1dc;
+}
+
+.toggle-button:selected {
+    -fx-background-color: #26374a;
+    -fx-border-color: #3f5d7d;
+}

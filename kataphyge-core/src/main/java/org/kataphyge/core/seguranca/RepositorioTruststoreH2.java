@@ -108,7 +108,7 @@ public final class RepositorioTruststoreH2 implements RepositorioTruststore {
         if (porta < 1 || porta > 65_535) {
             throw new IOException("Porta do peer inválida");
         }
-        Instant pareadoEm = Instant.now();
+        Instant pareadoEm = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         try (Connection conexao = conectar()) {
             conexao.setAutoCommit(false);
             if (estaBloqueado(conexao, identidade.fingerprintSha256())) {

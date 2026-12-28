@@ -23,8 +23,10 @@ import org.kataphyge.core.api.PayloadFluxoAgregado;
 import org.kataphyge.core.api.PayloadRiscoDetectado;
 import org.kataphyge.core.api.PayloadSimulacao;
 import org.kataphyge.core.api.RequisicaoReconciliacao;
+import org.kataphyge.core.api.RespostaReconciliacao;
 import org.kataphyge.core.api.SerializadorEventos;
 import org.kataphyge.core.api.SnapshotEstado;
+import org.kataphyge.core.api.TipoEvento;
 
 public final class SerializadorEventosJackson implements SerializadorEventos {
 
@@ -75,6 +77,42 @@ public final class SerializadorEventosJackson implements SerializadorEventos {
     @Override
     public RequisicaoReconciliacao desserializarRequisicao(byte[] jsonUtf8) throws IOException {
         return lerCanonico(jsonUtf8, RequisicaoReconciliacao.class);
+    }
+
+    @Override
+    public byte[] serializar(RespostaReconciliacao resposta) throws IOException {
+        return canonico(resposta);
+    }
+
+    @Override
+    public RespostaReconciliacao desserializarRespostaReconciliacao(byte[] jsonUtf8) throws IOException {
+        return lerCanonico(jsonUtf8, RespostaReconciliacao.class);
+    }
+
+    @Override
+    public byte[] serializarPayload(PayloadEvento payload) throws IOException {
+        if (payload == null) {
+            throw new IOException("Payload obrigatório");
+        }
+        return canonico(payload);
+    }
+
+    @Override
+    public PayloadEvento desserializarPayload(byte[] jsonUtf8, TipoEvento tipoEsperado) throws IOException {
+        if (tipoEsperado == null) {
+            throw new IOException("Tipo de evento esperado obrigatório");
+        }
+        PayloadEvento payload = lerCanonico(jsonUtf8, PayloadEvento.class);
+        boolean compativel = switch (tipoEsperado) {
+            case FLUXO_AGREGADO -> payload instanceof PayloadFluxoAgregado;
+            case RISCO_DETECTADO -> payload instanceof PayloadRiscoDetectado;
+            case SIMULACAO -> payload instanceof PayloadSimulacao;
+            case ESTADO_ACAO -> payload instanceof PayloadEstadoAcao;
+        };
+        if (!compativel) {
+            throw new IOException("tipoEvento incompatível com payload");
+        }
+        return payload;
     }
 
     private byte[] canonico(Object valor) throws IOException {

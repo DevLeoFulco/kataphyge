@@ -121,6 +121,15 @@ Cada registro de auditoria no banco local do *Gadar* é append-only e contém:
 - `hashAnterior`;
 - `hashAtual`.
 
+Para cumprir a autorização mTLS da malha, cada receptor também pode manter em sua própria cadeia
+local os eventos de segurança `MALHA_AUTORIZACAO_NEGADA`, assinados pela identidade daquela
+instância. Esses registros contêm somente identificador/papel do peer, tipo e motivo da violação;
+payloads de negócio nunca são copiados para a auditoria. A cadeia operacional de decisões e ações
+continua sob responsabilidade do *Gadar*.
+O campo `peerInstanciaId` desses registros usa uma codificação determinística dos nibbles UUID
+para letras (`0..9` tornam-se `g..p`, `a..f` permanecem letras), evitando falsos positivos do
+filtro de telefone sem armazenar endereço ou identificador de pessoa.
+
 O registro gênese usa `seq = 1` e uma âncora inicial fixa definida pela implementação. Os registros seguintes preservam `seq` contínuo e encadeiam o resultado calculado como:
 
 `hashAtual = SHA-256(representacaoCanonicaDoRegistro || hashAnterior)`

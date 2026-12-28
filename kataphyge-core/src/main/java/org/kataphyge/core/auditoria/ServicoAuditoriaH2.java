@@ -61,8 +61,8 @@ public final class ServicoAuditoriaH2 implements ServicoAuditoria {
             Path caminhoKeystore,
             Papel papel,
             FonteSegredoKeystore fonte) throws IOException {
-        if (papel != Papel.GADAR) {
-            throw new IOException("A cadeia de auditoria imutável pertence exclusivamente ao Gadar");
+        if (papel == null) {
+            throw new IOException("Papel da identidade de auditoria é obrigatório");
         }
         arquivoBanco = PermissoesArquivos.prepararArquivo(caminhoBanco);
         arquivoKeystore = caminhoKeystore.toAbsolutePath().normalize();
@@ -156,8 +156,7 @@ public final class ServicoAuditoriaH2 implements ServicoAuditoria {
                     byte[] certificadoDer = linhas.getBytes("certificado_der");
                     try {
                         IdentidadePublica identidade = CertificadoInstancia.validarHistorico(certificadoDer);
-                        if (identidade.papel() != Papel.GADAR
-                                || !identidade.fingerprintSha256().equals(fingerprint)) {
+                        if (!identidade.fingerprintSha256().equals(fingerprint)) {
                             return falha(total, ultimoValido, seq, "certificadoFingerprint divergente");
                         }
                         byte[] representacao = JsonCanonicoAuditoria.camposRegistro(
@@ -259,8 +258,7 @@ public final class ServicoAuditoriaH2 implements ServicoAuditoria {
         } catch (IOException e) {
             return false;
         }
-        if (identidade.papel() != Papel.GADAR
-                || !identidade.fingerprintSha256().equals(checkpoint.certificadoFingerprint())) {
+        if (!identidade.fingerprintSha256().equals(checkpoint.certificadoFingerprint())) {
             return false;
         }
         byte[] assinatura;

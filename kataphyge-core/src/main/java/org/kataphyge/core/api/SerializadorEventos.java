@@ -18,6 +18,14 @@ public interface SerializadorEventos {
 
     RequisicaoReconciliacao desserializarRequisicao(byte[] jsonUtf8) throws IOException;
 
+    byte[] serializar(RespostaReconciliacao resposta) throws IOException;
+
+    RespostaReconciliacao desserializarRespostaReconciliacao(byte[] jsonUtf8) throws IOException;
+
+    byte[] serializarPayload(PayloadEvento payload) throws IOException;
+
+    PayloadEvento desserializarPayload(byte[] jsonUtf8, TipoEvento tipoEsperado) throws IOException;
+
     static SerializadorEventos carregar() {
         return ServiceLoader.load(SerializadorEventos.class)
                 .findFirst()

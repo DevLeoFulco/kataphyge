@@ -141,6 +141,7 @@ Para cada requisição, após validar esquema e host contra a allowlist:
   4. O operador **confere os fingerprints nas duas telas**, por canal independente (presencialmente ou por outro meio), e confirma explicitamente em **ambos** os lados.
   5. Só após a confirmação o certificado entra no **truststore local** e o peer na lista. Sem confirmação, o certificado é descartado.
 - O handshake de pareamento ainda usa TLS com certificado de cliente; o que fica **diferido** é apenas a decisão de confiança, tomada pelo humano. Não é um modo sem mTLS e nenhum dado de negócio trafega nele.
+- No transporte JDK 21, o listener operacional com pinning e o listener de pareamento com validação estrutural usam portas distintas e contíguas: a porta de pareamento é a porta operacional + 1. Ambos exigem certificado de cliente; somente o listener operacional aceita certificados já fixados.
 - **Revogação/remoção:** o operador remove o peer da lista e o certificado do truststore. As conexões ativas daquele peer são encerradas imediatamente e o fingerprint entra em lista de bloqueio local. Não há CA nem CRL central, portanto **a revogação é local e deve ser feita em cada peer**. A remoção é registrada na auditoria. Se uma instância for comprometida, suas chaves são regeneradas e o pareamento refeito.
 
 ### 3.4 Autorização por papel (menor privilégio)

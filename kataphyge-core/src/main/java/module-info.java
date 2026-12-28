@@ -1,5 +1,6 @@
 module org.kataphyge.core {
     requires java.net.http;
+    requires jdk.httpserver;
     requires java.sql;
     requires org.locationtech.jts;
     requires com.fasterxml.jackson.databind;
@@ -18,6 +19,8 @@ module org.kataphyge.core {
     uses org.kataphyge.core.api.GerenciadorIdentidade;
     uses org.kataphyge.core.api.RepositorioTruststore;
     uses org.kataphyge.core.api.ServicoAuditoria;
+    uses org.kataphyge.core.api.RepositorioEventosMalha;
+    uses org.kataphyge.core.api.NoMalhaP2P;
     provides org.kataphyge.core.api.ProvedorDeTilesPublicos
             with org.kataphyge.core.rede.ProvedorDeTilesOsm;
     provides org.kataphyge.core.api.SerializadorEventos
@@ -30,4 +33,8 @@ module org.kataphyge.core {
             with org.kataphyge.core.seguranca.RepositorioTruststoreH2;
     provides org.kataphyge.core.api.ServicoAuditoria
             with org.kataphyge.core.auditoria.ServicoAuditoriaH2;
+    provides org.kataphyge.core.api.RepositorioEventosMalha
+            with org.kataphyge.core.persistencia.RepositorioEventosMalhaH2;
+    provides org.kataphyge.core.api.NoMalhaP2P
+            with org.kataphyge.core.malha.NoMalhaP2PHttps;
 }

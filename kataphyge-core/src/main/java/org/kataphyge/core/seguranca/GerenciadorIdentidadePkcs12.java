@@ -10,6 +10,7 @@ import java.nio.file.StandardCopyOption;
 import java.security.Key;
 import java.security.KeyPair;
 import java.security.KeyStore;
+import javax.net.ssl.KeyManagerFactory;
 import java.security.Signature;
 import java.security.cert.X509Certificate;
 import java.util.Arrays;
@@ -132,7 +133,8 @@ public final class GerenciadorIdentidadePkcs12 implements GerenciadorIdentidade 
                     chavePrivada = chaves.getPrivate();
                 }
                 IdentidadePublica identidade = CertificadoInstancia.validar(certificado.getEncoded());
-                return new ContextoIdentidade(identidade, criarAssinador(chavePrivada));
+                return new ContextoIdentidade(identidade, criarAssinador(chavePrivada),
+                        criarKeyManagers(keystore, senha.senha()));
             }
         } catch (java.security.cert.CertificateEncodingException e) {
             throw new IOException("Não foi possível ler o certificado da identidade", e);
@@ -153,6 +155,18 @@ public final class GerenciadorIdentidadePkcs12 implements GerenciadorIdentidade 
                 throw new IOException("Falha ao assinar com a identidade da instância", e);
             }
         };
+    }
+
+    private static javax.net.ssl.KeyManager[] criarKeyManagers(KeyStore keystore, char[] senha)
+            throws IOException {
+        try {
+            KeyManagerFactory fabrica = KeyManagerFactory.getInstance(
+                    KeyManagerFactory.getDefaultAlgorithm());
+            fabrica.init(keystore, senha);
+            return fabrica.getKeyManagers();
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IOException("Não foi possível inicializar as chaves TLS da instância", e);
+        }
     }
 
     private IdentidadePublica gerarEGravar(Path arquivo, UUID instanciaId, Papel papel, char[] segredo)

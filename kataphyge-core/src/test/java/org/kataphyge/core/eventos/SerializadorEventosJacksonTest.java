@@ -16,6 +16,7 @@ import org.kataphyge.core.api.NivelPrevisibilidade;
 import org.kataphyge.core.api.Papel;
 import org.kataphyge.core.api.PayloadRiscoDetectado;
 import org.kataphyge.core.api.RequisicaoReconciliacao;
+import org.kataphyge.core.api.RespostaReconciliacao;
 import org.kataphyge.core.api.SnapshotEstado;
 import org.kataphyge.core.api.TipoEvento;
 import org.kataphyge.core.api.TipoRisco;
@@ -56,6 +57,14 @@ class SerializadorEventosJacksonTest {
                 new RequisicaoReconciliacao(Map.of(ORIGEM_B, 2L, ORIGEM_A, 1L));
         assertEquals(requisicao, serializador.desserializarRequisicao(
                 serializador.serializar(requisicao)));
+
+        RespostaReconciliacao respostaDelta =
+                RespostaReconciliacao.delta(List.of(evento(ORIGEM_A, 1)));
+        assertEquals(respostaDelta, serializador.desserializarRespostaReconciliacao(
+                serializador.serializar(respostaDelta)));
+        RespostaReconciliacao respostaSnapshot = RespostaReconciliacao.snapshot(a);
+        assertEquals(respostaSnapshot, serializador.desserializarRespostaReconciliacao(
+                serializador.serializar(respostaSnapshot)));
     }
 
     @Test

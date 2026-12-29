@@ -1,4 +1,4 @@
-package org.kataphyge.ui.poc;
+package org.kataphyge.ui.componentes.interno;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -39,6 +39,20 @@ class PonteJavaTest {
         assertEquals(TipoRisco.DESLIZAMENTO, recebido.tipoRisco);
     }
 
+    @Test
+    void rejeitaEntradasDeRiscoMalformadasSemEncaminharDadosExternos() {
+        CliqueRecebido recebido = new CliqueRecebido();
+        PonteJava ponte = new PonteJava(recebido);
+
+        ponte.riscoSelecionado("1;window.alert(1)");
+        ponte.riscoSelecionado("-1");
+        ponte.mapaClicado("NaN", "0", "350", "");
+        ponte.mapaClicado("0", "181", "350", "");
+
+        assertNull(recebido.riscoSelecionado);
+        assertNull(recebido.latitude);
+    }
+
     private static final class CliqueRecebido implements PonteJava.Ouvinte {
         private Double latitude;
         private double longitude;
@@ -46,6 +60,7 @@ class PonteJavaTest {
         private String id;
         private TipoRisco tipoRisco;
         private NivelPrevisibilidade previsibilidade;
+        private Long riscoSelecionado;
 
         @Override
         public void webGl(boolean webgl, boolean webgl2, String renderer) { }
@@ -73,6 +88,11 @@ class PonteJavaTest {
                 double raioMetros, double latitude, double longitude) {
             this.tipoRisco = tipoRisco;
             this.previsibilidade = previsibilidade;
+        }
+
+        @Override
+        public void riscoSelecionado(long id) {
+            riscoSelecionado = id;
         }
     }
 }

@@ -1,20 +1,12 @@
-package org.kataphyge.ui.poc;
+package org.kataphyge.ui.componentes.interno;
 
 import org.kataphyge.core.api.NivelPrevisibilidade;
 import org.kataphyge.core.api.TipoRisco;
 
-/**
- * Objeto exposto ao JavaScript como {@code window.javaBridge}.
- *
- * <p>SEGURANÇA: o WebView expõe TODOS os métodos públicos deste objeto, inclusive os herdados
- * de Object (como getClass()). Por isso a ponte só é segura se a página carregada for 100%
- * nossa: conteúdo servido só pelo servidor local, CSP estrita e navegação travada no app.
- * Tudo o que chega do JS é entrada não confiável: é convertido, validado e limitado aqui.
- */
+/** Ponte restrita do WebView; o pacote fica aberto somente para javafx.web. */
 public final class PonteJava {
 
-    /** Destino das mensagens da página (implementado pelo app, na thread do JavaFX). */
-    interface Ouvinte {
+    public interface Ouvinte {
         void webGl(boolean webgl, boolean webgl2, String renderer);
 
         void estado(String texto);
@@ -28,13 +20,15 @@ public final class PonteJava {
         void marcadorSelecionado(long id, String local, TipoRisco tipoRisco,
                 NivelPrevisibilidade previsibilidade,
                 double raioMetros, double latitude, double longitude);
+
+        void riscoSelecionado(long id);
     }
 
     private static final int LIMITE_DE_TEXTO = 300;
 
     private final Ouvinte ouvinte;
 
-    PonteJava(Ouvinte ouvinte) {
+    public PonteJava(Ouvinte ouvinte) {
         this.ouvinte = ouvinte;
     }
 
@@ -87,6 +81,17 @@ public final class PonteJava {
             int total = Integer.parseInt(limitarEntradaNumerica(quantidade));
             if (total >= 0 && total <= 100_000) {
                 ouvinte.errosJs(total);
+            }
+        } catch (NumberFormatException | NullPointerException e) {
+            // Entrada inválida vinda do JS é ignorada.
+        }
+    }
+
+    public void riscoSelecionado(String id) {
+        try {
+            long marcadorId = Long.parseLong(limitarEntradaNumerica(id));
+            if (marcadorId > 0) {
+                ouvinte.riscoSelecionado(marcadorId);
             }
         } catch (NumberFormatException | NullPointerException e) {
             // Entrada inválida vinda do JS é ignorada.

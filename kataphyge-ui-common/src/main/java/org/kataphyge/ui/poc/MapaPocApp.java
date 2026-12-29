@@ -1,25 +1,17 @@
 package org.kataphyge.ui.poc;
 
-import atlantafx.base.theme.PrimerDark;
-import java.io.IOException;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import javafx.application.Application;
-import javafx.application.Platform;
-import javafx.concurrent.Worker;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
-import javafx.scene.control.ChoiceDialog;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
@@ -28,36 +20,25 @@ import javafx.scene.control.Slider;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
-import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-import javafx.scene.web.WebEngine;
-import javafx.scene.web.WebView;
-import javafx.stage.DirectoryChooser;
-import javafx.stage.FileChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
-import netscape.javascript.JSObject;
-import org.kataphyge.core.api.ProvedorDeTilesPublicos;
 import org.kataphyge.core.api.NivelPrevisibilidade;
 import org.kataphyge.core.api.TipoRisco;
-import org.kataphyge.ui.mapa.ProvedorDeTiles;
-import org.kataphyge.ui.mapa.ServidorLocalDoMapa;
+import org.kataphyge.ui.componentes.ComponenteMapaTatico;
+import org.kataphyge.ui.componentes.TemaKataphyge;
 
 /** Cockpit tático local do POC JavaFX + OpenLayers Canvas 2D. */
 public class MapaPocApp extends Application {
-
-    private static final List<String> ARQUIVOS_DO_MAPA =
-            List.of("index.html", "ol.js", "ol.css", "poc.js", "poc.css", "diagnostico.js", "mundo.geojson");
 
     private final Label coordenadaCursor = new Label("Lat —  |  Lng —  |  Zoom —");
     private final Label rotuloStatus = new Label("Iniciando servidor local...");
     private final Label rotuloUltimoClique = new Label("Nenhum clique registrado");
     private final Label rotuloMarcadores = new Label("0 marcadores");
-    private final Label rotuloPacoteTiles = new Label("Nenhum pacote carregado");
     private final Label rotuloEstadoMapa = new Label("Mapa: aguardando a página...");
     private final Label rotuloErros = new Label("Erros JS: 0");
     private final TextField campoLat = new TextField("10");
@@ -69,23 +50,14 @@ public class MapaPocApp extends Application {
     private final ComboBox<String> seletorEstiloMarcador = new ComboBox<>();
     private final TextField campoRaio = new TextField("350");
     private final Slider sliderRaio = new Slider(50, 50_000, 350);
-    private final CheckBox camadaGrade = new CheckBox("Grade Tática");
-    private final CheckBox camadaVetor = new CheckBox("Vetor Urbano Local");
-    private final CheckBox camadaTiles = new CheckBox("Tiles do Mapa");
-    private final CheckBox camadaRaios = new CheckBox("Raios de Impacto");
-    private final CheckBox camadaMarcadores = new CheckBox("Marcadores");
-    private final ToggleButton marcarAoClicar = new ToggleButton("Marcar ao clicar no mapa");
-    private final ToggleButton modoOnline = new ToggleButton("Base Online (OSM)");
-    private final Label badgeConexao = new Label();
+    private final javafx.scene.control.ToggleButton marcarAoClicar =
+            new javafx.scene.control.ToggleButton("Marcar ao clicar no mapa");
     private final Label rotuloEventosAnteriores = new Label("Nenhuma consulta regional");
     private final DateTimeFormatter formatoDataHistorico =
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm 'UTC'").withZone(ZoneOffset.UTC);
 
-    private ServidorLocalDoMapa servidor;
-    private WebEngine motor;
-    private PonteJava ponte;
+    private ComponenteMapaTatico mapaTatico;
     private Stage palco;
-    private BorderPane layoutPrincipal;
     private VBox sidebar;
     private ScrollPane painelLateral;
     private Stage janelaHistorico;
@@ -102,32 +74,8 @@ public class MapaPocApp extends Application {
     @Override
     public void start(Stage palco) throws Exception {
         this.palco = palco;
-        Application.setUserAgentStylesheet(new PrimerDark().getUserAgentStylesheet());
         repositorioHistorico = new RepositorioHistoricoEmMemoria();
-        servidor = new ServidorLocalDoMapa();
-        servidor.configurarProvedorDeTilesPublicos(ProvedorDeTilesPublicos.carregar());
-        servidor.iniciar();
-        String urlBase = servidor.urlBase();
-
-        WebView webView = new WebView();
-        webView.setContextMenuEnabled(false);
-        motor = webView.getEngine();
-        motor.getLoadWorker().stateProperty().addListener((obs, antigo, novo) -> {
-            if (novo == Worker.State.SUCCEEDED) {
-                conectarPonte();
-            } else if (novo == Worker.State.FAILED) {
-                rotuloEstadoMapa.setText("Mapa: falha ao carregar conteúdo local");
-                atualizarBarraEstado();
-            }
-        });
-        motor.locationProperty().addListener((obs, antiga, nova) -> {
-            if (nova != null && !nova.isEmpty() && !"about:blank".equals(nova)
-                    && !nova.startsWith(urlBase)) {
-                Platform.runLater(() -> motor.load(urlBase));
-            }
-        });
-        verificarArquivosDoMapa();
-        motor.load(urlBase);
+        mapaTatico = new ComponenteMapaTatico(criarOuvinteMapa());
 
         sidebar = criarSidebar();
         painelLateral = new ScrollPane(sidebar);
@@ -135,20 +83,18 @@ public class MapaPocApp extends Application {
         painelLateral.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         painelLateral.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         painelLateral.getStyleClass().add("sidebar-scroll");
-        layoutPrincipal = new BorderPane(webView);
-        layoutPrincipal.setRight(painelLateral);
-        VBox areaCentral = new VBox(layoutPrincipal);
-        VBox.setVgrow(layoutPrincipal, Priority.ALWAYS);
+        BorderPane areaCentral = new BorderPane(mapaTatico);
+        areaCentral.setRight(painelLateral);
 
         BorderPane raiz = new BorderPane(areaCentral);
         raiz.setTop(criarHeader());
         raiz.setBottom(criarBarraStatus());
         Scene cena = new Scene(raiz, 1380, 850);
-        cena.getStylesheets().add(MapaPocApp.class.getResource("/tema/kataphyge-dark.css").toExternalForm());
         palco.setTitle("KATAPHYGE — Console Cartográfico");
         palco.setMinWidth(1050);
         palco.setMinHeight(700);
         palco.setScene(cena);
+        TemaKataphyge.aplicar(palco);
         palco.show();
         criarJanelaHistorico();
         atualizarBarraEstado();
@@ -156,8 +102,8 @@ public class MapaPocApp extends Application {
 
     @Override
     public void stop() {
-        if (servidor != null) {
-            servidor.close();
+        if (mapaTatico != null) {
+            mapaTatico.close();
         }
     }
 
@@ -169,21 +115,10 @@ public class MapaPocApp extends Application {
         VBox identidade = new VBox(1, marca, subtitulo);
         identidade.setAlignment(Pos.CENTER_LEFT);
 
-        badgeConexao.setText("OFFLINE  •  127.0.0.1");
-        badgeConexao.getStyleClass().setAll("status-badge", "offline");
-        modoOnline.setTooltip(new Tooltip(
-                "Ativa tiles OSM via proxy Java. Use zoom 16+ para ruas e edificações; "
-                        + "tile.openstreetmap.org verá os índices XYZ consultados."));
-        modoOnline.setOnAction(event -> alternarModoOnline());
         coordenadaCursor.getStyleClass().addAll("coordinate-readout", "tabular");
         HBox.setHgrow(coordenadaCursor, Priority.ALWAYS);
 
-        Button tiles = new Button("Carregar Tiles Offline");
-        tiles.getStyleClass().add("button-primary");
-        tiles.setOnAction(event -> escolherTiles());
-        ToggleButton diagnostico = new ToggleButton("Diagnóstico");
-        diagnostico.setOnAction(event -> chamarJs("kataphygeAlternarDiagnostico", diagnostico.isSelected()));
-        ToggleButton painel = new ToggleButton("Painel");
+        javafx.scene.control.ToggleButton painel = new javafx.scene.control.ToggleButton("Painel");
         painel.setSelected(true);
         painel.setOnAction(event -> {
             boolean visivel = painel.isSelected();
@@ -191,8 +126,7 @@ public class MapaPocApp extends Application {
             painelLateral.setManaged(visivel);
         });
 
-        HBox header = new HBox(12, identidade, new Separator(), badgeConexao, modoOnline,
-                coordenadaCursor, tiles, diagnostico, painel);
+        HBox header = new HBox(12, identidade, new Separator(), coordenadaCursor, painel);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(0, 18, 0, 20));
         header.setPrefHeight(52);
@@ -296,16 +230,6 @@ public class MapaPocApp extends Application {
                 criarLegendaPrevisibilidade(),
                 new Label("Raio de abrangência"), raioControls, sliderRaio);
 
-        camadaGrade.setSelected(true);
-        camadaVetor.setSelected(true);
-        camadaTiles.setSelected(false);
-        camadaRaios.setSelected(true);
-        camadaMarcadores.setSelected(true);
-        ligarControleCamada(camadaGrade, "grade");
-        ligarControleCamada(camadaVetor, "vetor");
-        ligarControleCamada(camadaTiles, "tiles");
-        ligarControleCamada(camadaRaios, "raios");
-        ligarControleCamada(camadaMarcadores, "marcadores");
         seletorEstiloMarcador.getItems().addAll(
                 "Simbologia Tática", "Circle", "Icon", "DOM Overlay");
         seletorEstiloMarcador.getSelectionModel().selectFirst();
@@ -314,12 +238,10 @@ public class MapaPocApp extends Application {
             String[] ids = { "tactical", "circle", "icon", "overlay" };
             int index = seletorEstiloMarcador.getSelectionModel().getSelectedIndex();
             if (index >= 0) {
-                chamarJs("kataphygeSelecionarMetodo", ids[index]);
+                mapaTatico.selecionarMetodoMarcador(ids[index]);
             }
         });
-        VBox camadas = card("Camadas & Mapa Base", camadaGrade, camadaVetor, camadaTiles,
-                camadaRaios, camadaMarcadores, new Separator(), new Label("Estilo de marcador"), seletorEstiloMarcador,
-                rotuloPacoteTiles);
+        VBox camadas = card("Estilo de marcador", seletorEstiloMarcador);
 
         Button limpar = new Button("Limpar marcadores");
         limpar.getStyleClass().add("button-secondary");
@@ -375,26 +297,6 @@ public class MapaPocApp extends Application {
         return legenda;
     }
 
-    private void alternarModoOnline() {
-        boolean habilitado = modoOnline.isSelected();
-        servidor.definirModoOnlineHabilitado(habilitado);
-        badgeConexao.getStyleClass().setAll("status-badge", habilitado ? "online" : "offline");
-        badgeConexao.setText(habilitado ? "ONLINE OSM  •  Cache Local" : "OFFLINE  •  127.0.0.1");
-        chamarJs("kataphygeDefinirModoOnline", habilitado);
-        if (habilitado) {
-            camadaTiles.setSelected(true);
-            chamarJs("kataphygeSetCamada", "tiles", true);
-        }
-        atualizarBarraEstado();
-    }
-
-    private void ligarControleCamada(CheckBox controle, String id) {
-        controle.setOnAction(event -> {
-            chamarJs("kataphygeSetCamada", id, controle.isSelected());
-            atualizarBarraEstado();
-        });
-    }
-
     private void navegarPara(double latitude, double longitude, double zoom) {
         campoLat.setText(Double.toString(latitude));
         campoLng.setText(Double.toString(longitude));
@@ -407,10 +309,7 @@ public class MapaPocApp extends Application {
             double latitude = lerNumero(campoLat.getText(), -90, 90, "latitude");
             double longitude = lerNumero(campoLng.getText(), -180, 180, "longitude");
             double zoom = lerNumero(campoZoom.getText(), 1, 19, "zoom");
-            Object resultado = chamarJs("kataphygeIrPara", latitude, longitude, zoom);
-            if (!Boolean.TRUE.equals(resultado)) {
-                rotuloEstadoMapa.setText("Mapa: navegação indisponível");
-            }
+            mapaTatico.irPara(latitude, longitude, zoom);
         } catch (RuntimeException e) {
             rotuloEstadoMapa.setText("Navegação: " + e.getMessage());
         }
@@ -425,28 +324,26 @@ public class MapaPocApp extends Application {
             String local = normalizarLocal(campoLocal.getText(), latitude, longitude);
             TipoRisco tipo = campoTipoRisco.getValue();
             NivelPrevisibilidade previsibilidade = campoPrevisibilidade.getValue();
+            if (tipo == null || previsibilidade == null) {
+                throw new IllegalArgumentException("Tipo e previsibilidade são obrigatórios");
+            }
             String[] estilos = { "tactical", "circle", "icon", "overlay" };
             int indiceEstilo = seletorEstiloMarcador.getSelectionModel().getSelectedIndex();
-            if (tipo == null || previsibilidade == null || indiceEstilo < 0) {
-                throw new IllegalArgumentException("Tipo, previsibilidade e estilo são obrigatórios");
+            if (indiceEstilo < 0 || indiceEstilo >= estilos.length) {
+                throw new IllegalArgumentException("Estilo de marcador inválido");
             }
-            Object resultado = chamarJs("kataphygeAdicionarMarcador", latitude, longitude, local,
-                    tipo.id(), tipo.toString(), tipo.simbolo(),
-                    previsibilidade.id(), previsibilidade.toString(), previsibilidade.cor(),
-                    previsibilidade.corPreenchimento(), previsibilidade.corContorno(),
-                    (double) raio, estilos[indiceEstilo]);
-            if (resultado instanceof Number id && id.longValue() > 0) {
-                marcadorSelecionadoId = id.longValue();
-                Instant agora = Instant.now();
-                RepositorioHistoricoRegional.EventoRegional evento =
-                        new RepositorioHistoricoRegional.EventoRegional(
-                        idSessao(marcadorSelecionadoId), agora, local, tipo, previsibilidade,
-                        latitude, longitude, raio);
-                eventosMarcadoresSessao.put(marcadorSelecionadoId, evento);
-                repositorioHistorico.registrar(evento);
-                atualizarContagemMarcadores();
-                consultarHistorico(latitude, longitude, raio, idSessao(marcadorSelecionadoId), true);
-            }
+            marcadorSelecionadoId = mapaTatico.adicionarMarcador(
+                    latitude, longitude, local, tipo, previsibilidade, raio,
+                    estilos[indiceEstilo]);
+            Instant agora = Instant.now();
+            RepositorioHistoricoRegional.EventoRegional evento =
+                    new RepositorioHistoricoRegional.EventoRegional(
+                    idSessao(marcadorSelecionadoId), agora, local, tipo, previsibilidade,
+                    latitude, longitude, raio);
+            eventosMarcadoresSessao.put(marcadorSelecionadoId, evento);
+            repositorioHistorico.registrar(evento);
+            atualizarContagemMarcadores();
+            consultarHistorico(latitude, longitude, raio, idSessao(marcadorSelecionadoId), true);
         } catch (RuntimeException e) {
             rotuloEstadoMapa.setText("Marcador: " + e.getMessage());
         }
@@ -454,8 +351,7 @@ public class MapaPocApp extends Application {
     }
 
     private void limparMarcadores() {
-        Object resultado = chamarJs("kataphygeLimparMarcadores");
-        if (!(resultado instanceof Number quantidade) || quantidade.intValue() != 0) {
+        if (mapaTatico.limparMarcadores() != 0) {
             rotuloEstadoMapa.setText("Não foi possível limpar os marcadores no mapa");
             atualizarBarraEstado();
             return;
@@ -479,10 +375,10 @@ public class MapaPocApp extends Application {
         if (raio < 50 || raio > 50_000) { return; }
         raioConsulta = raio;
         if (marcadorSelecionadoId == null) {
-            chamarJs("kataphygeDefinirRaioPadrao", (double) raio);
+            mapaTatico.definirRaioPadrao(raio);
             return;
         }
-        chamarJs("kataphygeAtualizarRaio", marcadorSelecionadoId.doubleValue(), (double) raio);
+        mapaTatico.atualizarRaioMarcador(marcadorSelecionadoId, raio);
         RepositorioHistoricoRegional.EventoRegional evento =
                 eventosMarcadoresSessao.get(marcadorSelecionadoId);
         if (evento != null) {
@@ -550,8 +446,8 @@ public class MapaPocApp extends Application {
         conteudo.getStyleClass().add("history-window");
         VBox.setVgrow(textoHistorico, Priority.ALWAYS);
         Scene cena = new Scene(conteudo, 460, 360);
-        cena.getStylesheets().add(MapaPocApp.class.getResource("/tema/kataphyge-dark.css").toExternalForm());
         janelaHistorico.setScene(cena);
+        TemaKataphyge.aplicar(janelaHistorico);
         janelaHistorico.setMinWidth(400);
         janelaHistorico.setMinHeight(300);
     }
@@ -564,10 +460,7 @@ public class MapaPocApp extends Application {
     }
 
     private void atualizarContagemMarcadores() {
-        Object total = chamarJs("kataphygeContagemMarcadores");
-        if (total instanceof Number quantidade) {
-            rotuloMarcadores.setText(quantidade.intValue() + " marcadores");
-        }
+        rotuloMarcadores.setText(mapaTatico.contagemMarcadores() + " marcadores");
     }
 
     private static String idSessao(long id) {
@@ -596,94 +489,8 @@ public class MapaPocApp extends Application {
         return "Área consultada";
     }
 
-    private void escolherTiles() {
-        ChoiceDialog<String> formato = new ChoiceDialog<>("Pasta de tiles", "Pasta de tiles", "Arquivo ZIP");
-        formato.setTitle("Carregar Tiles Offline");
-        formato.setHeaderText("Selecione a fonte local no formato {z}/{x}/{y}.png");
-        formato.setContentText("Fonte:");
-        formato.showAndWait().ifPresent(escolha -> {
-            try {
-                ProvedorDeTiles provedor;
-                if ("Pasta de tiles".equals(escolha)) {
-                    DirectoryChooser seletor = new DirectoryChooser();
-                    seletor.setTitle("Selecionar pasta de tiles XYZ");
-                    java.io.File pasta = seletor.showDialog(palco);
-                    if (pasta == null) { return; }
-                    provedor = ProvedorDeTiles.deDiretorio(pasta.toPath());
-                } else {
-                    FileChooser seletor = new FileChooser();
-                    seletor.setTitle("Selecionar arquivo ZIP de tiles");
-                    seletor.getExtensionFilters().add(new FileChooser.ExtensionFilter("Tiles ZIP", "*.zip"));
-                    java.io.File arquivo = seletor.showOpenDialog(palco);
-                    if (arquivo == null) { return; }
-                    provedor = ProvedorDeTiles.deZip(arquivo.toPath());
-                }
-                servidor.configurarProvedorDeTiles(provedor);
-                rotuloPacoteTiles.setText(provedor.nome());
-                camadaTiles.setSelected(true);
-                chamarJs("kataphygeSetCamada", "tiles", true);
-                atualizarBarraEstado();
-            } catch (IOException e) {
-                mostrarErro("Não foi possível carregar a fonte local de tiles", e);
-            }
-        });
-    }
-
-    private void conectarPonte() {
-        try {
-            Object janela = motor.executeScript("window");
-            if (janela instanceof JSObject js) {
-                js.setMember("javaBridge", ponte);
-                js.call("kataphygeConectarPonte");
-                String[] estilos = { "tactical", "circle", "icon", "overlay" };
-                int indice = seletorEstiloMarcador.getSelectionModel().getSelectedIndex();
-                if (indice >= 0) {
-                    js.call("kataphygeSelecionarMetodo", estilos[indice]);
-                }
-                js.call("kataphygeDefinirModoOnline", modoOnline.isSelected());
-                js.call("kataphygeSetCamada", "tiles", camadaTiles.isSelected());
-            }
-        } catch (RuntimeException e) {
-            rotuloEstadoMapa.setText("Falha ao conectar a ponte Java ↔ JS: " + e.getMessage());
-            atualizarBarraEstado();
-        }
-    }
-
-    private Object chamarJs(String funcao, Object... argumentos) {
-        if (motor == null || motor.getDocument() == null) { return null; }
-        try {
-            Object janela = motor.executeScript("window");
-            if (janela instanceof JSObject js) {
-                return js.call(funcao, argumentos);
-            }
-            return null;
-        } catch (RuntimeException e) {
-            rotuloEstadoMapa.setText("Erro no mapa: " + e.getMessage());
-            atualizarBarraEstado();
-            return null;
-        }
-    }
-
-    private void verificarArquivosDoMapa() {
-        List<String> ausentes = ARQUIVOS_DO_MAPA.stream()
-                .filter(nome -> MapaPocApp.class.getResource("/mapa/" + nome) == null)
-                .toList();
-        rotuloEstadoMapa.setText(ausentes.isEmpty()
-                ? "Mapa e recursos locais prontos"
-                : "Recursos de mapa ausentes: " + ausentes);
-    }
-
     private void atualizarBarraEstado() {
-        String pacote = rotuloPacoteTiles.getText();
-        List<String> ativas = new ArrayList<>();
-        ativas.add("Mundo");
-        if (camadaGrade.isSelected()) { ativas.add("Grade"); }
-        if (camadaVetor.isSelected()) { ativas.add("Vetor"); }
-        if (camadaTiles.isSelected()) { ativas.add("Tiles"); }
-        if (camadaRaios.isSelected()) { ativas.add("Raios"); }
-        if (camadaMarcadores.isSelected()) { ativas.add("Marcadores"); }
-        rotuloStatus.setText("Servidor local: 127.0.0.1  •  CSP ativa  •  " + rotuloEstadoMapa.getText()
-                + "  •  Camadas: " + String.join(", ", ativas) + "  •  Tiles: " + pacote);
+        rotuloStatus.setText("Servidor local: 127.0.0.1  •  CSP ativa  •  " + rotuloEstadoMapa.getText());
     }
 
     private static double lerNumero(String texto, double minimo, double maximo, String nome) {
@@ -699,92 +506,71 @@ public class MapaPocApp extends Application {
         return valor;
     }
 
-    private void mostrarErro(String mensagem, Exception erro) {
-        Alert alerta = new Alert(Alert.AlertType.ERROR);
-        alerta.setTitle("Falha");
-        alerta.setHeaderText(mensagem);
-        alerta.setContentText(erro.getMessage());
-        alerta.showAndWait();
-    }
-
-    private void criarPonte() {
-        ponte = new PonteJava(new PonteJava.Ouvinte() {
+    private ComponenteMapaTatico.Ouvinte criarOuvinteMapa() {
+        return new ComponenteMapaTatico.Ouvinte() {
             @Override
-            public void webGl(boolean webgl, boolean webgl2, String renderer) {
-                Platform.runLater(() -> {
-                    rotuloEstadoMapa.setText("Canvas 2D ativo • WebGL "
-                            + (webgl ? "disponível" : "indisponível"));
-                    atualizarBarraEstado();
-                });
+            public void aoWebGl(boolean webgl, boolean webgl2, String renderer) {
+                rotuloEstadoMapa.setText("Canvas 2D ativo • WebGL "
+                        + (webgl ? "disponível" : "indisponível"));
+                atualizarBarraEstado();
             }
 
             @Override
-            public void estado(String texto) {
-                Platform.runLater(() -> {
-                    rotuloEstadoMapa.setText(texto);
-                    atualizarBarraEstado();
-                });
+            public void aoEstado(String texto) {
+                rotuloEstadoMapa.setText(texto);
+                atualizarBarraEstado();
             }
 
             @Override
-            public void clique(double latitude, double longitude, double raioMetros, String idMarcador) {
-                Platform.runLater(() -> {
-                    rotuloUltimoClique.setText(String.format(Locale.ROOT, "%.6f, %.6f", latitude, longitude));
-                    campoLat.setText(Double.toString(latitude));
-                    campoLng.setText(Double.toString(longitude));
-                    if (idMarcador == null) {
-                        marcadorSelecionadoId = null;
-                    }
-                    if (marcarAoClicar.isSelected() && idMarcador == null) {
-                        adicionarMarcador();
-                        return;
-                    }
-                    String excluir = idMarcador == null ? null : idSessao(Long.parseLong(idMarcador));
-                    double raioAtual;
-                    try {
-                        raioAtual = lerNumero(campoRaio.getText(), 50, 50_000, "raio");
-                    } catch (RuntimeException e) {
-                        raioAtual = raioMetros;
-                    }
-                    consultarHistorico(latitude, longitude, idMarcador == null ? raioAtual : raioMetros,
-                            excluir, true);
-                });
+            public void aoClique(double latitude, double longitude, double raioMetros, String idMarcador) {
+                rotuloUltimoClique.setText(String.format(Locale.ROOT, "%.6f, %.6f", latitude, longitude));
+                campoLat.setText(Double.toString(latitude));
+                campoLng.setText(Double.toString(longitude));
+                if (idMarcador == null) {
+                    marcadorSelecionadoId = null;
+                }
+                if (marcarAoClicar.isSelected() && idMarcador == null) {
+                    adicionarMarcador();
+                    return;
+                }
+                String excluir = idMarcador == null ? null : idSessao(Long.parseLong(idMarcador));
+                double raioAtual;
+                try {
+                    raioAtual = lerNumero(campoRaio.getText(), 50, 50_000, "raio");
+                } catch (RuntimeException e) {
+                    raioAtual = raioMetros;
+                }
+                consultarHistorico(latitude, longitude, idMarcador == null ? raioAtual : raioMetros,
+                        excluir, true);
             }
 
             @Override
-            public void cursor(double latitude, double longitude, double zoom) {
-                Platform.runLater(() -> coordenadaCursor.setText(String.format(Locale.ROOT,
-                        "Lat %.5f  /  Lng %.5f  /  Zoom %.1f", latitude, longitude, zoom)));
+            public void aoCursor(double latitude, double longitude, double zoom) {
+                coordenadaCursor.setText(String.format(Locale.ROOT,
+                        "Lat %.5f  /  Lng %.5f  /  Zoom %.1f", latitude, longitude, zoom));
             }
 
             @Override
-            public void errosJs(int quantidade) {
-                Platform.runLater(() -> rotuloErros.setText("Erros JS: " + quantidade));
+            public void aoErroJavaScript(int quantidade) {
+                rotuloErros.setText("Erros JS: " + quantidade);
             }
 
             @Override
-            public void marcadorSelecionado(long id, String local, TipoRisco tipoRisco,
+            public void aoMarcadorSelecionado(long id, String local, TipoRisco tipoRisco,
                     NivelPrevisibilidade previsibilidade,
                     double raioMetros, double latitude, double longitude) {
-                Platform.runLater(() -> {
-                    marcadorSelecionadoId = id;
-                    campoLocal.setText(local);
-                    campoTipoRisco.getSelectionModel().select(tipoRisco);
-                    campoPrevisibilidade.getSelectionModel().select(previsibilidade);
-                    campoLat.setText(Double.toString(latitude));
-                    campoLng.setText(Double.toString(longitude));
-                    campoRaio.setText(Integer.toString((int) Math.round(raioMetros)));
-                    sliderRaio.setValue(raioMetros);
-                    atualizarContagemMarcadores();
-                    consultarHistorico(latitude, longitude, raioMetros, idSessao(id), true);
-                });
+                marcadorSelecionadoId = id;
+                campoLocal.setText(local);
+                campoTipoRisco.getSelectionModel().select(tipoRisco);
+                campoPrevisibilidade.getSelectionModel().select(previsibilidade);
+                campoLat.setText(Double.toString(latitude));
+                campoLng.setText(Double.toString(longitude));
+                campoRaio.setText(Integer.toString((int) Math.round(raioMetros)));
+                sliderRaio.setValue(raioMetros);
+                atualizarContagemMarcadores();
+                consultarHistorico(latitude, longitude, raioMetros, idSessao(id), true);
             }
-        });
-    }
-
-    @Override
-    public void init() {
-        criarPonte();
+        };
     }
 
     public static void main(String[] args) {

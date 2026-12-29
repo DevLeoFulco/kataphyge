@@ -11,6 +11,14 @@
     -fx-border-width: 0 0 1 0;
 }
 
+.mapa-camadas {
+    -fx-background-color: #0e151e;
+}
+
+.peer-list {
+    -fx-background-color: transparent;
+}
+
 .brand-title {
     -fx-font-size: 15px;
     -fx-font-weight: bold;

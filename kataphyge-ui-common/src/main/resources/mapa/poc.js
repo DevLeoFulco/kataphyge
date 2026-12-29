@@ -6,20 +6,27 @@
     var mapa = null;
     var fonteMarcadores = null;
     var fonteRaios = null;
+    var fonteFluxos = null;
+    var fonteRiscos = null;
+    var fonteRaiosMalha = null;
+    var fonteSimulacoes = null;
     var fonteTiles = null;
     var camadaMarcadores = null;
     var camadas = {};
+    var camadaRaiosMalha = null;
     var overlaysUsuario = [];
     var metodoSelecionado = 'tactical';
     var ultimoCursor = 0;
     var visibilidadeDesejada = {
-        grade: true, vetor: true, tiles: false, raios: true, marcadores: true
+        grade: true, vetor: true, tiles: false, raios: true, marcadores: true,
+        fluxos: true, riscos: true, simulacoes: true
     };
     var marcadores = Object.create(null);
     var proximoIdMarcador = 1;
     var marcadorSelecionado = null;
     var tooltipOverlay = null;
     var tooltipCampos = {};
+    var tooltipLinhas = {};
     var estilosCache = Object.create(null);
     var tileCarregadoRelatado = false;
     var erroTileRelatado = false;
@@ -220,6 +227,51 @@
         ).transform('EPSG:4326', 'EPSG:3857');
     }
 
+    function destinoGeodesico(longitude, latitude, leste, norte) {
+        var raioTerra = 6371008.8;
+        var distancia = Math.sqrt(leste * leste + norte * norte);
+        var rumo = Math.atan2(leste, norte);
+        var delta = distancia / raioTerra;
+        var lat1 = latitude * Math.PI / 180;
+        var lon1 = longitude * Math.PI / 180;
+        var lat2 = Math.asin(Math.sin(lat1) * Math.cos(delta)
+            + Math.cos(lat1) * Math.sin(delta) * Math.cos(rumo));
+        var lon2 = lon1 + Math.atan2(
+            Math.sin(rumo) * Math.sin(delta) * Math.cos(lat1),
+            Math.cos(delta) - Math.sin(lat1) * Math.sin(lat2));
+        return [((lon2 * 180 / Math.PI + 540) % 360) - 180, lat2 * 180 / Math.PI];
+    }
+
+    function criarCelulaFluxo(fluxo) {
+        var metade = fluxo.tamanhoCelula / 2;
+        var cantos = [
+            destinoGeodesico(fluxo.longitude, fluxo.latitude, -metade, -metade),
+            destinoGeodesico(fluxo.longitude, fluxo.latitude, metade, -metade),
+            destinoGeodesico(fluxo.longitude, fluxo.latitude, metade, metade),
+            destinoGeodesico(fluxo.longitude, fluxo.latitude, -metade, metade),
+            destinoGeodesico(fluxo.longitude, fluxo.latitude, -metade, -metade)
+        ].map(function (ponto) {
+            return coordenada(ponto[0], ponto[1]);
+        });
+        return new ol.geom.Polygon([cantos]);
+    }
+
+    function estiloFluxo(feature) {
+        var contagem = feature.get('fluxo').contagem;
+        var opacidade = Math.min(0.82, 0.20 + Math.log1p(contagem) / 9);
+        return new ol.style.Style({
+            fill: new ol.style.Fill({ color: 'rgba(38, 166, 194, ' + opacidade.toFixed(3) + ')' }),
+            stroke: new ol.style.Stroke({ color: 'rgba(153, 235, 245, 0.9)', width: 1 })
+        });
+    }
+
+    function estiloSimulacao() {
+        return new ol.style.Style({
+            fill: new ol.style.Fill({ color: 'rgba(160, 110, 255, 0.20)' }),
+            stroke: new ol.style.Stroke({ color: '#b99aff', width: 2, lineDash: [7, 4] })
+        });
+    }
+
     function formatarRaio(raio) {
         return raio >= 1000 ? (raio / 1000).toFixed(2) + ' km' : Math.round(raio) + ' m';
     }
@@ -233,10 +285,16 @@
             ['coordenada', 'Coordenada'],
             ['risco', 'Tipo de risco'],
             ['previsibilidade', 'Previsibilidade'],
-            ['raio', 'Raio de abrangência']
+            ['raio', 'Raio de abrangência'],
+            ['contagem', 'Contagem agregada'],
+            ['celula', 'Dimensão da célula (m)'],
+            ['janela', 'Janela temporal UTC'],
+            ['cenario', 'Cenário'],
+            ['resultado', 'Resultado']
         ].forEach(function (linha) {
             var row = document.createElement('div');
             row.className = 'tooltip-linha';
+            row.hidden = true;
             var titulo = document.createElement('span');
             titulo.className = 'tooltip-titulo';
             titulo.textContent = linha[1];
@@ -246,6 +304,7 @@
             row.appendChild(valor);
             elemento.appendChild(row);
             tooltipCampos[linha[0]] = valor;
+            tooltipLinhas[linha[0]] = row;
         });
         tooltipOverlay = new ol.Overlay({
             element: elemento,
@@ -258,14 +317,50 @@
 
     function mostrarTooltip(marcador) {
         if (!marcador || !tooltipOverlay) { return; }
-        tooltipCampos.local.textContent = marcador.local;
-        tooltipCampos.coordenada.textContent = marcador.latitude.toFixed(6)
-            + ', ' + marcador.longitude.toFixed(6);
-        tooltipCampos.risco.textContent = marcador.tipoRotulo;
-        tooltipCampos.previsibilidade.textContent = marcador.nivelRotulo;
-        tooltipCampos.raio.textContent = formatarRaio(marcador.raio);
+        definirTooltip({
+            local: marcador.local,
+            coordenada: marcador.latitude.toFixed(6) + ', ' + marcador.longitude.toFixed(6),
+            risco: marcador.tipoRotulo,
+            previsibilidade: marcador.nivelRotulo,
+            raio: formatarRaio(marcador.raio)
+        }, marcador.longitude, marcador.latitude);
+    }
+
+    function definirTooltip(campos, longitude, latitude) {
+        Object.keys(tooltipLinhas).forEach(function (chave) {
+            var visivel = Object.prototype.hasOwnProperty.call(campos, chave);
+            tooltipLinhas[chave].hidden = !visivel;
+            if (visivel) { tooltipCampos[chave].textContent = String(campos[chave]); }
+        });
         tooltipOverlay.getElement().hidden = false;
-        tooltipOverlay.setPosition(coordenada(marcador.longitude, marcador.latitude));
+        tooltipOverlay.setPosition(coordenada(longitude, latitude));
+    }
+
+    function mostrarTooltipFluxo(feature) {
+        var fluxo = feature.get('fluxo');
+        definirTooltip({
+            contagem: String(fluxo.contagem),
+            celula: Math.round(fluxo.tamanhoCelula).toLocaleString('pt-BR'),
+            janela: fluxo.inicioJanela + ' — ' + fluxo.fimJanela
+        }, fluxo.longitude, fluxo.latitude);
+    }
+
+    function mostrarTooltipRisco(feature) {
+        var risco = feature.get('risco');
+        definirTooltip({
+            risco: risco.tipoRotulo,
+            previsibilidade: risco.nivelRotulo,
+            raio: formatarRaio(risco.raio)
+        }, risco.longitude, risco.latitude);
+    }
+
+    function mostrarTooltipSimulacao(feature) {
+        var simulacao = feature.get('simulacao');
+        definirTooltip({
+            cenario: simulacao.cenario,
+            resultado: simulacao.resultado,
+            raio: formatarRaio(simulacao.raio)
+        }, simulacao.longitude, simulacao.latitude);
     }
 
     function ocultarTooltip() {
@@ -293,6 +388,20 @@
             }
         });
         return maisProximo;
+    }
+
+    function encontrarFeatureMalha(pixel) {
+        if (!mapa) { return null; }
+        return mapa.forEachFeatureAtPixel(pixel, function (feature) {
+            return feature.get('categoria') ? feature : undefined;
+        });
+    }
+
+    function selecionarRisco(feature) {
+        var risco = feature.get('risco');
+        if (window.javaBridge && typeof window.javaBridge.riscoSelecionado === 'function') {
+            window.javaBridge.riscoSelecionado(String(risco.id));
+        }
     }
 
     function limparSelecao() {
@@ -437,8 +546,18 @@
             });
             fonteMarcadores = new ol.source.Vector();
             fonteRaios = new ol.source.Vector();
+            fonteFluxos = new ol.source.Vector();
+            fonteRiscos = new ol.source.Vector();
+            fonteRaiosMalha = new ol.source.Vector();
+            fonteSimulacoes = new ol.source.Vector();
             var camadaRaios = new ol.layer.Vector({
                 source: fonteRaios,
+                style: function (feature) {
+                    return criarEstiloRaio(feature.get('marcador'));
+                }
+            });
+            camadaRaiosMalha = new ol.layer.Vector({
+                source: fonteRaiosMalha,
                 style: function (feature) {
                     return criarEstiloRaio(feature.get('marcador'));
                 }
@@ -449,16 +568,36 @@
                     return criarEstiloMarcador(feature.get('marcador'), feature.get('selecionado'));
                 }
             });
+            var camadaFluxos = new ol.layer.Vector({
+                source: fonteFluxos,
+                style: estiloFluxo
+            });
+            var camadaRiscos = new ol.layer.Vector({
+                source: fonteRiscos,
+                style: function (feature) {
+                    return criarEstiloMarcador(feature.get('marcador'), false);
+                }
+            });
+            var camadaSimulacoes = new ol.layer.Vector({
+                source: fonteSimulacoes,
+                style: estiloSimulacao
+            });
             camadas = {
                 tiles: camadaTiles,
                 vetor: camadaVetor,
                 grade: camadaGrade,
                 raios: camadaRaios,
-                marcadores: camadaMarcadores
+                marcadores: camadaMarcadores,
+                fluxos: camadaFluxos,
+                riscos: camadaRiscos,
+                simulacoes: camadaSimulacoes
             };
             mapa = new ol.Map({
                 target: 'mapa',
-                layers: [camadaTiles, camadaMundo, camadaVetor, camadaGrade, camadaRaios, camadaMarcadores],
+                layers: [
+                    camadaTiles, camadaMundo, camadaVetor, camadaGrade, camadaFluxos,
+                    camadaSimulacoes, camadaRaios, camadaRaiosMalha, camadaMarcadores, camadaRiscos
+                ],
                 view: new ol.View({
                     center: coordenada(0, 10),
                     zoom: 2.2,
@@ -472,19 +611,25 @@
             Object.keys(camadas).forEach(function (id) {
                 camadas[id].setVisible(visibilidadeDesejada[id]);
             });
+            camadaRaiosMalha.setVisible(visibilidadeDesejada.riscos);
             criarTooltip();
             mapa.once('rendercomplete', function () {
                 dizer('Mapa local pronto • OpenLayers 10.11.0 • Canvas 2D');
             });
             mapa.on('click', function (evento) {
                 var marcador = encontrarMarcador(evento.pixel);
+                var featureMalha = encontrarFeatureMalha(evento.pixel);
                 if (marcador) {
                     selecionarMarcador(marcador);
+                } else if (featureMalha && featureMalha.get('categoria') === 'risco') {
+                    limparSelecao();
+                    selecionarRisco(featureMalha);
                 } else {
                     limparSelecao();
                     ocultarTooltip();
                 }
-                if (window.javaBridge && typeof window.javaBridge.mapaClicado === 'function') {
+                if (!featureMalha && window.javaBridge
+                        && typeof window.javaBridge.mapaClicado === 'function') {
                     var ll = ol.proj.toLonLat(evento.coordinate);
                     var longitude = ((ll[0] + 180) % 360 + 360) % 360 - 180;
                     window.javaBridge.mapaClicado(String(ll[1]), String(longitude),
@@ -494,8 +639,18 @@
             });
             mapa.on('pointermove', function (evento) {
                 var sobreMarcador = evento.dragging ? null : encontrarMarcador(evento.pixel);
-                if (sobreMarcador) { mostrarTooltip(sobreMarcador); }
-                else { ocultarTooltip(); }
+                var featureMalha = evento.dragging ? null : encontrarFeatureMalha(evento.pixel);
+                if (sobreMarcador) {
+                    mostrarTooltip(sobreMarcador);
+                } else if (featureMalha && featureMalha.get('categoria') === 'fluxo') {
+                    mostrarTooltipFluxo(featureMalha);
+                } else if (featureMalha && featureMalha.get('categoria') === 'risco') {
+                    mostrarTooltipRisco(featureMalha);
+                } else if (featureMalha && featureMalha.get('categoria') === 'simulacao') {
+                    mostrarTooltipSimulacao(featureMalha);
+                } else {
+                    ocultarTooltip();
+                }
 
                 var agora = Date.now();
                 if (evento.dragging || agora - ultimoCursor < 140) { return; }
@@ -640,12 +795,151 @@
         }
         visibilidadeDesejada[id] = visivel;
         if (camadas[id]) { camadas[id].setVisible(visivel); }
+        if (id === 'riscos' && camadaRaiosMalha) {
+            camadaRaiosMalha.setVisible(visivel);
+        }
         if (id === 'marcadores') {
             overlaysUsuario.forEach(function (overlay) {
                 overlay.getElement().hidden = !visivel;
             });
             if (!visivel) { ocultarTooltip(); }
         }
+        return true;
+    };
+
+    window.kataphygeLimparFluxos = function () {
+        if (!fonteFluxos) { return false; }
+        fonteFluxos.clear();
+        return true;
+    };
+
+    window.kataphygeAdicionarFluxo = function (
+            latitude, longitude, tamanhoCelula, inicioJanela, fimJanela, contagem) {
+        if (!fonteFluxos || !numeroValido(latitude) || latitude < -90 || latitude > 90
+                || !numeroValido(longitude) || longitude < -180 || longitude > 180
+                || !numeroValido(tamanhoCelula) || tamanhoCelula < 100
+                || !Number.isInteger(contagem) || contagem < 5
+                || typeof inicioJanela !== 'string' || typeof fimJanela !== 'string'
+                || !/^\d{4}-\d\d-\d\dT.*Z$/.test(inicioJanela)
+                || !/^\d{4}-\d\d-\d\dT.*Z$/.test(fimJanela)) {
+            return false;
+        }
+        var inicio = Date.parse(inicioJanela);
+        var fim = Date.parse(fimJanela);
+        if (!isFinite(inicio) || !isFinite(fim) || fim - inicio < 60_000) { return false; }
+        var fluxo = {
+            latitude: latitude,
+            longitude: longitude,
+            tamanhoCelula: tamanhoCelula,
+            inicioJanela: inicioJanela,
+            fimJanela: fimJanela,
+            contagem: contagem
+        };
+        fonteFluxos.addFeature(new ol.Feature({
+            geometry: criarCelulaFluxo(fluxo),
+            categoria: 'fluxo',
+            fluxo: fluxo
+        }));
+        return true;
+    };
+
+    window.kataphygeLimparRiscos = function () {
+        if (!fonteRiscos || !fonteRaiosMalha) { return false; }
+        fonteRiscos.clear();
+        fonteRaiosMalha.clear();
+        return true;
+    };
+
+    window.kataphygeAdicionarRisco = function (
+            id, latitude, longitude, raio, tipoId, tipoRotulo, simbolo,
+            nivelId, nivelRotulo, cor, corPreenchimento, corContorno) {
+        if (!fonteRiscos || !fonteRaiosMalha || !Number.isSafeInteger(id) || id <= 0
+                || !numeroValido(latitude) || latitude < -90 || latitude > 90
+                || !numeroValido(longitude) || longitude < -180 || longitude > 180
+                || !numeroValido(raio) || raio < 50
+                || typeof tipoId !== 'string' || !/^[A-Z_]{2,40}$/.test(tipoId)
+                || typeof tipoRotulo !== 'string' || tipoRotulo.length > 80
+                || !simboloValido(simbolo)
+                || typeof nivelId !== 'string' || !/^[A-Z_]{2,40}$/.test(nivelId)
+                || typeof nivelRotulo !== 'string' || nivelRotulo.length > 80
+                || !corValida(cor) || !corValida(corContorno)
+                || typeof corPreenchimento !== 'string'
+                || !/^rgba\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*0?\.\d+\s*\)$/.test(corPreenchimento)) {
+            return false;
+        }
+        var risco = {
+            id: id,
+            latitude: latitude,
+            longitude: longitude,
+            raio: raio,
+            tipoId: tipoId,
+            tipoRotulo: tipoRotulo,
+            simbolo: simbolo,
+            nivelId: nivelId,
+            nivelRotulo: nivelRotulo,
+            cor: cor,
+            corPreenchimento: corPreenchimento,
+            corContorno: corContorno,
+            metodo: 'tactical'
+        };
+        var marcador = {
+            id: id,
+            latitude: latitude,
+            longitude: longitude,
+            raio: raio,
+            tipoId: tipoId,
+            tipoRotulo: tipoRotulo,
+            simbolo: simbolo,
+            nivelId: nivelId,
+            nivelRotulo: nivelRotulo,
+            cor: cor,
+            corPreenchimento: corPreenchimento,
+            corContorno: corContorno,
+            metodo: 'tactical'
+        };
+        fonteRiscos.addFeature(new ol.Feature({
+            geometry: new ol.geom.Point(coordenada(longitude, latitude)),
+            categoria: 'risco',
+            risco: risco,
+            marcador: marcador
+        }));
+        fonteRaiosMalha.addFeature(new ol.Feature({
+            geometry: ol.geom.Polygon.circular([longitude, latitude], raio, 64)
+                .transform('EPSG:4326', 'EPSG:3857'),
+            categoria: 'risco',
+            risco: risco,
+            marcador: marcador
+        }));
+        return true;
+    };
+
+    window.kataphygeLimparSimulacoes = function () {
+        if (!fonteSimulacoes) { return false; }
+        fonteSimulacoes.clear();
+        return true;
+    };
+
+    window.kataphygeAdicionarSimulacao = function (cenario, resultado, latitude, longitude, raio) {
+        if (!fonteSimulacoes || typeof cenario !== 'string' || !/^[A-Z][A-Z0-9_]{0,63}$/.test(cenario)
+                || typeof resultado !== 'string' || !/^[A-Z][A-Z0-9_]{0,63}$/.test(resultado)
+                || !numeroValido(latitude) || latitude < -90 || latitude > 90
+                || !numeroValido(longitude) || longitude < -180 || longitude > 180
+                || !numeroValido(raio) || raio < 50) {
+            return false;
+        }
+        var simulacao = {
+            cenario: cenario,
+            resultado: resultado,
+            latitude: latitude,
+            longitude: longitude,
+            raio: raio
+        };
+        fonteSimulacoes.addFeature(new ol.Feature({
+            geometry: ol.geom.Polygon.circular([longitude, latitude], raio, 64)
+                .transform('EPSG:4326', 'EPSG:3857'),
+            categoria: 'simulacao',
+            simulacao: simulacao
+        }));
         return true;
     };
 
